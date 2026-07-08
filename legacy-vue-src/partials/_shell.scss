@@ -1,0 +1,205 @@
+
+// 旧外壳网格已迁移至 AppShell.vue 的 scoped 样式（标题栏/活动栏/二级侧栏/工具栏/状态栏）。
+// 此处保留空选择器以避免影响其它 partial，实际布局完全由组件 scoped 接管。
+.app-shell {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/* ---- 折叠态：侧栏迷你图标栏（全局规则，确保跨组件可靠命中） ---- */
+.shell-sidebar-collapsed .app-nav {
+  padding-left: 0;
+  padding-right: 0;
+  align-items: stretch;
+  --nav-ico: 22px;
+}
+.shell-sidebar-collapsed .app-nav .nav-head {
+  justify-content: center;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.shell-sidebar-collapsed .app-nav .nav-group-title {
+  display: none;
+}
+.shell-sidebar-collapsed .app-nav .nav-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.shell-sidebar-collapsed .app-nav .nav-group + .nav-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.shell-sidebar-collapsed .app-nav .nav-item {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+.shell-sidebar-collapsed .app-nav .nav-label {
+  display: none;
+}
+.shell-sidebar-collapsed .app-nav .nav-item.active::before {
+  height: 20px;
+}
+.shell-sidebar-collapsed .app-nav .nav-foot {
+  display: flex;
+  justify-content: center;
+}
+.shell-sidebar-collapsed .app-nav .nav-toggle {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+
+.global-brand {
+  grid-column: 1;
+  grid-row: 1;
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--sidebar);
+  overflow: hidden;
+}
+
+.sidebar {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line-soft);
+  background: var(--sidebar);
+}
+
+.brand {
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+}
+
+.brand-mark svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.brand-text {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--title);
+  line-height: 1.25;
+  letter-spacing: .2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-sidebar-collapsed .brand-text { display: none; }
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 8px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.nav-item {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted-strong);
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 13.5px;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.nav-item :deep(svg),
+.nav-item svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.nav-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+.shell-sidebar-collapsed .nav-item span { display: none; }
+
+.nav-item.active {
+  color: var(--title);
+  border-color: var(--ui-panel-border);
+  background: var(--active);
+  box-shadow: inset 2px 0 0 var(--blue), inset 0 1px 0 rgba(255, 255, 255, .025);
+}
+
+.nav-item:hover:not(.active) {
+  background: var(--hover);
+  color: var(--title);
+}
+
+.sidebar-foot {
+  padding: 10px 8px 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.collapse-btn {
+  width: 100%;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, .04);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.collapse-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.collapse-btn svg { width: 14px; height: 14px; }
+
+.main-area {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-rows: var(--topbar-h) 1fr var(--statusbar-h);
+  min-width: 0;
+  min-height: 100vh;
+}

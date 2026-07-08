@@ -1,0 +1,34 @@
+[package]
+name = "geoserver-ai-style-studio"
+version = "0.1.0"
+description = "GeoServer AI Style Studio desktop client"
+authors = ["GeoServer AI Studio Team"]
+license = "MIT"
+repository = ""
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6.2", features = [] }
+
+[dependencies]
+tauri = { version = "2.11.2", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-http = "2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+log = "0.4"
+thiserror = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+keyring = { version = "3", features = ["windows-native"] }
+base64 = "0.22"
+url = "2"
+sysinfo = "0.30"
+rusqlite = { version = "0.32", features = ["bundled"] }

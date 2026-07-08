@@ -1,0 +1,216 @@
+// 跨页面共用样式：从 _pages.scss 提取的真正"被多页引用"的小部件。
+// 这些 class 在多个 SFC 模板中出现，无法收敛到单页 scoped。
+
+// ---- 通用按钮组 ----
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.button-row button:not(.n-button) {
+  flex: 1 1 0;
+  min-width: 88px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  white-space: nowrap;
+}
+.button-row .primary {
+  color: #fff;
+  background: linear-gradient(135deg, var(--blue), var(--blue-deep));
+  border-color: var(--blue);
+}
+
+// ---- 通用搜索条 ----
+.search {
+  height: 34px;
+  margin: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  background: var(--surface-input);
+}
+
+// ---- 通用进度条 ----
+.progress {
+  height: 8px;
+  margin: 20px 0 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(142,164,191,.18);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+// ---- 环境徽章（Connections/Topbar/Publish）----
+.env-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.env-dev { color: var(--blue-2); background: var(--active); }
+.env-test { color: var(--cyan); background: var(--active); }
+.env-demo { color: #d2a4ff; background: rgba(168, 85, 247, .22); }
+.env-prod { color: #ff9b94; background: rgba(239, 68, 68, .2); }
+
+// ---- 状态标签（Styles/Publish）----
+.tag-current,
+.tag-default,
+.tag-lock {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-style: normal;
+}
+.tag-current { color: #fff; background: linear-gradient(135deg, var(--blue), var(--blue-deep)); }
+.tag-default { color: var(--green); background: rgba(34, 197, 94, .18); }
+.tag-lock { color: var(--orange); background: rgba(245, 158, 11, .22); }
+
+// ---- 类型徽章（Layers/Settings/Icons）----
+.type {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 4px;
+  color: var(--cyan);
+  border: 1px solid var(--line-strong);
+  background: var(--active);
+  font-style: normal;
+}
+.type.line { color: var(--green); border-color: rgba(34,197,94,.38); background: rgba(34,197,94,.12); }
+.type.polygon { color: var(--orange); border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.12); }
+.type.raster { color: var(--blue-2); }
+
+// ---- 工具类 ----
+.red-text { color: var(--red); }
+
+.line-no {
+  display: inline-block;
+  width: 28px;
+  margin-right: 12px;
+  color: rgba(142, 164, 191, .55);
+  text-align: right;
+  font-style: normal;
+  user-select: none;
+}
+
+// ---- 日志行（Cache/Settings）----
+.log-line {
+  display: grid;
+  grid-template-columns: 92px 70px 1fr;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--surface-item);
+}
+.log-line span { color: var(--muted); }
+.log-line em {
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--cyan);
+  background: var(--active);
+  font-style: normal;
+  text-align: center;
+}
+.log-line.warn em { color: var(--orange); background: rgba(245, 158, 11, .18); }
+.log-line.error em { color: var(--red); background: rgba(239, 68, 68, .18); }
+.log-line.warn { background: rgba(245, 158, 11, .08); }
+.log-line.error { background: rgba(239, 68, 68, .08); }
+
+// ---- 通用数据表（Layers/Publish）----
+.data-table {
+  width: calc(100% - 24px);
+  margin: 12px;
+  table-layout: fixed;
+}
+.data-table th,
+.data-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selected-row td {
+  background: var(--active);
+  box-shadow: inset 2px 0 0 var(--blue-2);
+}
+
+// ---- 时间线（Dashboard/Publish）----
+.timeline { padding: 14px 16px; }
+.timeline div {
+  position: relative;
+  min-height: 58px;
+  padding-left: 72px;
+  border-left: 1px solid var(--line);
+}
+.timeline i {
+  position: absolute;
+  left: -5px;
+  top: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 10px currentColor;
+}
+.timeline i.ok { background: var(--green); }
+.timeline span {
+  position: absolute;
+  left: 16px;
+  color: var(--title-2);
+}
+.timeline b { display: block; }
+.timeline p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.timeline em {
+  position: absolute;
+  right: 0;
+  top: 18px;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+}
+
+// ---- 任务卡（Dashboard/Cache）----
+// 仅布局容器；卡片外观由各 View 的 NCard.task-card scoped 样式负责。
+// 注意：不要用 `.task-cards div` 这类泛后代选择器，会把 NProgress
+// 内部的多层 div 也加上边框/背景，造成"框套框"。
+.task-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+// ---- 表单网格（Connections/Settings/Cache）----
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+.form-grid label {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-item);
+}
+.form-grid span {
+  color: var(--muted);
+}
+.form-grid b {
+  overflow: hidden;
+  color: var(--title-2);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,154 @@
+.map-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.map-panel .map-preview {
+  height: calc(100% - 43px);
+  min-height: 0;
+  border: 0;
+}
+.map-preview {
+  position: relative;
+  min-height: 340px;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(57,111,157,.38);
+  border-radius: 5px;
+  background:
+    linear-gradient(115deg, transparent 20%, rgba(67, 113, 148, .19) 21%, transparent 22%),
+    linear-gradient(45deg, transparent 38%, rgba(49, 91, 126, .18) 39%, transparent 40%),
+    radial-gradient(circle at 48% 52%, rgba(33,91,138,.24), transparent 34%),
+    #071827;
+}
+.map-preview::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(18deg, transparent 49%, rgba(73, 124, 162, .17) 50%, transparent 51%),
+    linear-gradient(78deg, transparent 48%, rgba(73, 124, 162, .13) 49%, transparent 50%);
+  background-size: 130px 90px, 160px 120px;
+  opacity: .9;
+}
+.map-roads {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(120deg, transparent 35%, rgba(32, 117, 188, .25) 36%, rgba(32, 117, 188, .18) 37%, transparent 38%),
+    linear-gradient(30deg, transparent 57%, rgba(32, 117, 188, .18) 58%, transparent 59%);
+}
+.map-point {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255,255,255,.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(255,255,255,.05), 0 0 14px currentColor;
+}
+.map-point.high { width: 16px; height: 16px; color: var(--red); background: var(--red); }
+.map-point.mid { width: 13px; height: 13px; color: #ff6a21; background: #ff6a21; }
+.map-point.low { color: var(--blue); background: var(--blue); }
+.map-tools {
+  position: absolute;
+  z-index: 4;
+  top: 18px;
+  left: 14px;
+  display: grid;
+  gap: 1px;
+}
+.map-tools button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--map-chip-border);
+  background: var(--map-chip-bg);
+  box-shadow: var(--map-chip-shadow);
+  display: grid;
+  place-items: center;
+  color: var(--map-chip-text);
+  cursor: pointer;
+  padding: 0;
+  transition: background .15s ease, color .15s ease;
+}
+.map-tools button:hover { background: var(--map-chip-hover-bg); color: var(--map-chip-hover-text); }
+.map-tools button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.map-tools button:disabled:hover {
+  background: var(--map-chip-bg);
+  color: var(--map-chip-text);
+}
+.map-tools button svg { width: 18px; height: 18px; }
+.map-toolbar {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  right: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--map-chip-border);
+  border-radius: 4px;
+  background: var(--map-chip-bg);
+  box-shadow: var(--map-chip-shadow);
+  color: var(--map-chip-text);
+}
+.map-toolbar span {
+  display: inline-block;
+  margin: 0 10px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--map-chip-inset-bg);
+}
+.legend-card {
+  position: absolute;
+  z-index: 4;
+  left: 20px;
+  bottom: 55px;
+  width: 142px;
+  padding: 12px;
+  border: 1px solid var(--map-chip-border);
+  border-radius: 5px;
+  background: var(--map-chip-bg);
+  box-shadow: var(--map-chip-shadow);
+  color: var(--map-chip-text);
+}
+.legend-card b { display: block; margin-bottom: 8px; }
+.legend-card p { margin: 8px 0 0; }
+.bullet {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid rgba(255,255,255,.9);
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+.bullet.high { background: var(--red); }
+.bullet.mid { background: #ff6a21; }
+.bullet.low { background: var(--blue); }
+.bullet.ok { background: var(--green); }
+.scale,
+.coord {
+  position: absolute;
+  z-index: 4;
+  bottom: 12px;
+  padding: 7px 12px;
+  border: 1px solid var(--map-chip-border);
+  background: var(--map-chip-bg);
+  box-shadow: var(--map-chip-shadow);
+  color: var(--map-chip-text);
+}
+.scale { left: 20px; min-width: 110px; text-align: right; }
+.scale::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  width: 48px;
+  height: 14px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+}
+.coord { right: 12px; color: var(--map-chip-text); }

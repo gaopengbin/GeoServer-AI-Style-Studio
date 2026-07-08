@@ -1,0 +1,12 @@
+// 全局样式入口：从 legacy.scss 物理拆分而来。
+// 各 partial 内部均为标准 CSS rule（无 SCSS 变量/mixin 依赖），
+// 后续可继续按"页面 → SFC scoped"路径迁移，逐步收敛全局样式。
+@use "./partials/variables";
+@use "./partials/base";
+@use "./partials/shell";
+@use "./partials/topbar";
+@use "./partials/widgets";
+@use "./partials/map";
+@use "./partials/studio";
+@use "./partials/shared";
+@use "./partials/responsive";

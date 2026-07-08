@@ -1,0 +1,48 @@
+// ===== 全局响应式覆盖 =====
+// 给页面内固定列宽的网格提供窗口变窄时的回退。
+// 仅在小屏断点生效，不破坏宽屏布局。
+
+@media (max-width: 1280px) {
+  .icons-grid { grid-template-columns: 220px minmax(0, 1fr) 320px !important; }
+  .styles-grid { grid-template-columns: 240px minmax(0, 1fr) 340px !important; }
+  .connections-grid { grid-template-columns: 320px 1fr 1fr !important; }
+  .dashboard-grid { grid-template-columns: 1fr 1fr !important; }
+}
+
+@media (max-width: 1024px) {
+  .icons-grid,
+  .styles-grid,
+  .connections-grid,
+  .dashboard-grid,
+  .cache-grid {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto !important;
+  }
+  .connections-grid :deep(.panel:nth-child(1)) { grid-row: auto !important; }
+  .connections-grid :deep(.panel:nth-child(4)) { grid-column: auto !important; }
+  .log-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .icon-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .form-grid { grid-template-columns: 1fr !important; }
+  .task-cards { grid-template-columns: 1fr !important; }
+}
+
+@media (max-width: 720px) {
+  .icon-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .log-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .timeline div { padding-left: 56px; }
+  .data-table {
+    width: calc(100% - 12px);
+    margin: 8px;
+  }
+  th, td { padding: 0 6px; font-size: 12px; }
+}
+
+// 让所有页面顶部 PageHead 在窄屏自动收紧
+@media (max-width: 720px) {
+  .page-head { padding: 8px 12px 10px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 20px; }
+}

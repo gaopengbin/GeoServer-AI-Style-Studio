@@ -1,0 +1,253 @@
+// 设计 token 对齐《GeoServer AI 智能配图中心 UI 设计规范 v1.0》暗色主题
+:root {
+  // ---- Surface（暗色主题色板 §3.2）----
+  --bg: #0D1117;            // 页面最底层背景（GitHub Dark canvas）
+  --bg-elev: #0D1117;       // 主内容背景
+  --sidebar: #161B22;       // 侧边栏背景
+  --topbar-bg: #0D1117;     // 顶部栏背景
+  --panel: #161B22;         // 一级卡片背景
+  --panel-2: #0D1117;       // 二级卡片背景
+  --card: #21262D;          // 悬浮面板 / 内嵌区域 / hover
+  --table-head: #161B22;    // 表格表头背景
+  --line: #30363D;
+  --line-soft: #21262D;
+  --line-strong: #30363D;
+  --hover: #1C2128;         // 导航/行悬停
+  --active: rgba(125, 133, 144, .16);        // 菜单激活背景（中性灰）
+
+  // ---- Text（§3.3）----
+  --title: #E6EDF3;         // 页面/一级标题
+  --title-2: #E6EDF3;       // 二级标题
+  --text: #C9D1D9;          // 正文 / 次级文字
+  --muted: #8B949E;         // 辅助文字
+  --muted-strong: #C9D1D9;
+  --muted-2: #6E7681;       // 弱提示
+  --code: #C9D1D9;          // 代码字体
+
+  // ---- Brand（§3.2）去蓝 → 中性石墨灰 ----
+  --blue: #7D8590;          // 主按钮、选中态（中性灰）
+  --blue-2: #ADBAC7;        // 高亮、悬停、链接
+  --blue-deep: #636C76;     // 选中渐变终点
+  --cyan: #8B949E;          // AI、地图高亮（去青）
+  --green: #3FB950;
+  --orange: #D29922;
+  --red: #F85149;
+  --info: #8B949E;
+  --disabled: #6E7681;
+  --purple: #BC8CFF;
+
+  // ---- Effects（§3.4）----
+  --shadow: 0 14px 30px rgba(0, 0, 0, .22);
+  --shadow-sm: 0 6px 14px rgba(0, 0, 0, .18);
+  --shadow-hover: 0 18px 34px rgba(0, 0, 0, .24);
+  --glow-active: 0 0 0 1px rgba(125, 133, 144, .18);
+  --glow-map: inset 0 0 0 1px rgba(148, 163, 184, .06);
+
+  // ---- Radius（§14.2）----
+  --radius-sm: 4px;         // 小按钮、标签
+  --radius: 6px;            // 输入框、普通按钮
+  --radius-card: 8px;       // 卡片、表格容器
+  --radius-lg: 10px;        // 弹窗、浮层
+  --radius-panel: 8px;      // 大卡片、复杂面板
+
+  // ---- Typography（§3.3）----
+  --fs-title: 24px;
+  --fs-h1: 20px;
+  --fs-h2: 16px;
+  --fs-body: 14px;
+  --fs-aux: 13px;
+  --fs-weak: 12px;
+
+  // ---- Layout（§5.1）----
+  --titlebar-h: 36px;       // 顶部标题栏（桌面窗口感）
+  --activitybar-w: 52px;    // 活动栏（图标轨）
+  --sidebar-w: 188px;       // 二级侧栏
+  --sidebar-w-collapsed: 68px;
+  --topbar-h: 52px;         // 工具栏
+  --statusbar-h: 28px;
+  --content-pad: 24px;      // 页面内边距
+  --gap: 16px;              // 卡片间距
+  --gap-lg: 20px;           // 卡片之间大间距
+
+  // ---- Shell 语义变量（供主题切换覆盖）----
+  --sider-bg: #161B22;
+  --bar-glass: rgba(13, 17, 23, .94);
+  --sider-toggle-bg: rgba(33, 38, 45, .94);
+  --shell-glow-1: transparent;
+  --shell-glow-2: transparent;
+  --statusbar-bg: #010409;            // 底部状态栏背景
+
+  // ---- 顶栏控件（环境/工作区/搜索）石墨色系，供主题切换覆盖 ----
+  --ctrl-bg: #161B22;
+  --ctrl-border: #30363D;
+  --ctrl-hover-bg: #1B2128;
+  --ctrl-hover-border: #484F58;
+  --ctrl-text: #C9D1D9;
+  --ctrl-placeholder: #6E7681;
+  --ctrl-icon: #8B949E;
+  --ctrl-menu-bg: #161B22;
+  --ctrl-menu-border: #30363D;
+  --ctrl-menu-shadow: 0 12px 28px rgba(1, 4, 9, 0.55);
+  --ctrl-menu-hover: #21262D;
+  --ctrl-menu-active-text: #EAF2FF;
+
+  // ---- 地图浮层芯片（工具按钮/信息条/坐标/比例尺）中性灰 ----
+  --map-chip-bg: rgba(22, 27, 34, .85);
+  --map-chip-border: rgba(48, 54, 61, .9);
+  --map-chip-text: #C9D1D9;
+  --map-chip-hover-bg: rgba(125, 133, 144, .2);
+  --map-chip-hover-text: #F0F6FC;
+  --map-chip-inset-bg: rgba(255, 255, 255, .08);
+  --map-chip-shadow: none;
+
+  // ---- 共享面板 Panel.vue（图层/样式/Studio 等页面卡片）中性灰 ----
+  --ui-panel-bg: linear-gradient(180deg, #1A2027, #161B22);
+  --ui-panel-border: #30363D;
+  --ui-panel-shadow: 0 16px 42px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .035);
+  --ui-panel-head-grad: linear-gradient(180deg, rgba(255, 255, 255, .026), rgba(255, 255, 255, 0));
+
+  // ---- Studio 页内层表面（中性石墨灰）----
+  --studio-chip-bg: #21262D;
+  --studio-chip-border: #30363D;
+  --studio-soft-bg: rgba(13, 17, 23, .5);
+  --studio-soft-border: #21262D;
+  --studio-card-bg: rgba(13, 17, 23, .5);
+  --studio-card-border: #30363D;
+  --studio-code-bg: #0D1117;
+  --studio-code-text: #C9D1D9;
+  --surface-input: #0D1117;            // 输入框/代码编辑器底
+  --surface-soft: #0D1117;             // 次级面板/软按钮底
+  --surface-item: #161B22;             // 列表项/卡片项底
+  --card-grad: #161B22;                // KPI/统计卡片背景
+  --scroll-thumb: rgba(110, 118, 129, .4);
+  --scroll-track: rgba(13, 17, 23, .4);
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --content-pad: 18px;
+    --gap: 14px;
+  }
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --sidebar-w: 184px;
+    --content-pad: 14px;
+    --gap: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --sidebar-w: var(--sidebar-w-collapsed);
+    --topbar-h: 56px;
+  }
+}
+
+.shell-sidebar-collapsed {
+  --sidebar-w: var(--sidebar-w-collapsed);
+}
+
+// ============================================================
+// 亮色主题（§4）：在 <html> 上加 .theme-light 时覆盖同名 token
+// 侧边栏仍保持深色作为品牌锚点（§4.2）
+// ============================================================
+:root.theme-light {
+  // ---- Surface（§4.2）----
+  --bg: #f5f7fb;            // 页面背景
+  --bg-elev: #ffffff;       // 主内容背景
+  --sidebar: #ffffff;       // 侧边栏亮色
+  --topbar-bg: #ffffff;     // 明亮顶部栏
+  --panel: #ffffff;         // 卡片背景
+  --panel-2: #f8fafc;       // 次级背景：表格、筛选区
+  --card: #ffffff;          // 悬浮背景
+  --table-head: #f1f5f9;    // 表头背景
+  --line: #e2e8f0;          // 边框
+  --line-soft: #e2e8f0;     // 卡片描边
+  --line-strong: #cbd5e1;
+  --hover: #eaf3ff;         // 浅蓝悬停背景
+  --active: #eaf3ff;        // 选中背景
+
+  // ---- Text（§4.3）----
+  --title: #0f172a;
+  --title-2: #1e293b;
+  --text: #334155;
+  --muted: #64748b;
+  --muted-strong: #475569;
+  --muted-2: #94a3b8;
+  --code: #2563eb;
+
+  // ---- Brand（§4.2）----
+  --blue: #1677ff;
+  --blue-2: #4096ff;        // hover
+  --blue-deep: #0f5fd7;
+  --cyan: #06b6d4;
+  --green: #16a34a;
+  --orange: #d97706;
+  --red: #dc2626;
+  --info: #0284c7;
+  --disabled: #94a3b8;
+
+  // ---- Effects（§4.4）----
+  --shadow: 0 8px 20px rgba(15, 23, 42, .06);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, .05);
+  --shadow-hover: 0 12px 32px rgba(15, 23, 42, .12);
+  --glow-active: 0 0 0 2px rgba(22, 119, 255, .12);
+  --glow-map: none;
+
+  // ---- Shell 语义变量 ----
+  --sider-bg: #ffffff;      // 侧边栏/标题栏亮色
+  --bar-glass: rgba(255, 255, 255, .9);
+  --sider-toggle-bg: #ffffff;
+  --shell-glow-1: rgba(22, 119, 255, .05);
+  --shell-glow-2: rgba(6, 182, 212, .04);
+  --statusbar-bg: #f1f5f9;            // 底部状态栏亮色
+
+  // ---- 顶栏控件亮色 ----
+  --ctrl-bg: #ffffff;
+  --ctrl-border: #e2e8f0;
+  --ctrl-hover-bg: #f1f5f9;
+  --ctrl-hover-border: #cbd5e1;
+  --ctrl-text: #334155;
+  --ctrl-placeholder: #94a3b8;
+  --ctrl-icon: #64748b;
+  --ctrl-menu-bg: #ffffff;
+  --ctrl-menu-border: #e2e8f0;
+  --ctrl-menu-shadow: 0 12px 28px rgba(15, 23, 42, .12);
+  --ctrl-menu-hover: #eaf3ff;
+  --ctrl-menu-active-text: #0f172a;
+
+  // ---- 地图浮层芯片亮色 ----
+  --map-chip-bg: rgba(255, 255, 255, .92);
+  --map-chip-border: rgba(15, 23, 42, .12);
+  --map-chip-text: #334155;
+  --map-chip-hover-bg: rgba(22, 119, 255, .12);
+  --map-chip-hover-text: #0f5fd7;
+  --map-chip-inset-bg: rgba(15, 23, 42, .05);
+  --map-chip-shadow: 0 4px 12px rgba(15, 23, 42, .1);
+
+  // ---- 共享面板 Panel.vue 亮色 ----
+  --ui-panel-bg: #ffffff;
+  --ui-panel-border: var(--line);
+  --ui-panel-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  --ui-panel-head-grad: linear-gradient(180deg, #f8fafc, #ffffff);
+
+  // ---- Studio 页内层表面 亮色 ----
+  --studio-chip-bg: #f8fafc;
+  --studio-chip-border: var(--line);
+  --studio-soft-bg: #f8fafc;
+  --studio-soft-border: var(--line-soft);
+  --studio-card-bg: #f8fafc;
+  --studio-card-border: var(--line);
+  --studio-code-bg: #ffffff;
+  --studio-code-text: var(--code);
+
+  // ---- Surface 语义变量 ----
+  --surface-input: #ffffff;
+  --surface-soft: #f8fafc;
+  --surface-item: #f8fafc;
+  --card-grad: #ffffff;
+  --scroll-thumb: #cbd5e1;
+  --scroll-track: #eef2f7;
+}

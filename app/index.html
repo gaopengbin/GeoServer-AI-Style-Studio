@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoServer AI 智能配图中心</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="global-brand">
+      <div class="brand">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24"><path d="M12 2.5 22 7.8l-10 5.4L2 7.8 12 2.5Z"/><path d="M4.3 11.2 12 15.3l7.7-4.1v3.2L12 18.5l-7.7-4.1v-3.2Z"/><path d="M4.3 17.1 12 21.2l7.7-4.1v2.4L12 23.6l-7.7-4.1v-2.4Z"/></svg>
+        </span>
+        <span class="brand-text">GeoServer AI 智能配图中心</span>
+      </div>
+    </header>
+    <aside class="sidebar">
+      <nav class="nav-list" id="navList"></nav>
+      <button class="collapse-btn" aria-label="折叠导航">
+        <svg viewBox="0 0 24 24"><path d="M14 7l-5 5 5 5M19 7l-5 5 5 5"/></svg>
+      </button>
+    </aside>
+
+    <section class="main-area">
+      <header class="topbar">
+        <div class="context">
+          <label>连接环境</label>
+          <button class="select-pill"><span class="dot ok"></span>测试环境<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+          <label>工作空间</label>
+          <button class="select-pill">drainage<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+          <label>当前图层</label>
+          <button class="select-pill wide">waterlogging_point<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+        <div class="top-actions">
+          <button class="ghost-btn"><svg viewBox="0 0 24 24"><path d="M3.8 12s3-5.5 8.2-5.5 8.2 5.5 8.2 5.5-3 5.5-8.2 5.5S3.8 12 3.8 12z"/><circle cx="12" cy="12" r="2.6"/></svg>预览样式</button>
+          <button class="ghost-btn"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>保存草稿</button>
+          <button class="primary-btn"><svg viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>发布样式</button>
+          <button class="user-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>管理员<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+      </header>
+
+      <main class="content" id="content"></main>
+
+      <footer class="statusbar">
+        <div>系统状态 <span class="dot ok"></span><b>正常</b></div>
+        <div>告警 <span class="badge red">3</span></div>
+        <div>任务队列 <span class="badge">2</span></div>
+        <div>CPU <b>24%</b><span class="meter"><span style="width:42%"></span></span></div>
+        <div>内存 <b>49%</b><span class="meter"><span style="width:49%"></span></span></div>
+        <div>磁盘 <b>38%</b><span class="meter"><span style="width:38%"></span></span></div>
+        <div class="status-right">当前时间 2024-05-20 14:32:47　<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-13.7 5.7M4 12A8 8 0 0 1 17.7 6.3M17 2v5h-5M7 22v-5h5"/></svg>5s 自动刷新</div>
+      </footer>
+    </section>
+  </div>
+  <script src="./main.js"></script>
+</body>
+</html>

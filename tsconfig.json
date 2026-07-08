@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "useDefineForClassFields": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": false,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": [
+    "src/env.d.ts",
+    "src/main.tsx",
+    "src/app/**/*.tsx",
+    "src/features/**/*.ts",
+    "src/features/**/*.tsx",
+    "src/services/ai/**/*.ts",
+    "src/services/config/**/*.ts",
+    "src/services/credential.ts",
+    "src/services/geoserver.ts",
+    "src/services/geoserver-api.ts",
+    "src/services/publish-audit.ts",
+    "src/services/tauri.ts",
+    "src/types/**/*.ts",
+    "src/utils/**/*.ts"
+  ],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
