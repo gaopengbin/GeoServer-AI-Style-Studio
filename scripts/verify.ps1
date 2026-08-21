@@ -24,6 +24,12 @@ if ($LASTEXITCODE -ne 0) {
   exit $LASTEXITCODE
 }
 
+Step "Cartography adapter policy regression"
+& node "scripts\check-cartography-policy.mjs"
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
 Step "Tauri Rust backend"
 Push-Location "src-tauri"
 try {

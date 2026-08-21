@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-本地桌面端 GeoServer SLD 样式工作台，用 AI 辅助完成样式生成、预览、校验与发布。
+本地桌面端 Cartography Agent 工作台，用 AI 辅助完成地图样式生成、预览、校验与发布。GeoServer 是第一个完整适配器和参考工作流，不是核心架构的唯一接入点。
 
 GeoServer AI Style Studio 面向本地 GIS 运维人员、地图制图人员和 GeoServer 样式作者。它可以连接真实 GeoServer，读取图层、字段和样本数据，让 AI 生成结构化 StyleModel，再编译成 SLD，通过 WMS 预览，最后经过发布检查后写回 GeoServer。
 
@@ -14,7 +14,8 @@ GeoServer AI Style Studio 面向本地 GIS 运维人员、地图制图人员和 
 - 真实 GeoServer 集成：REST、WMS、WFS 样本、样式上传、图层样式绑定和发布审计。
 - AI 样式生成：支持 Claude Messages、OpenAI-compatible Chat 和本地 CC-Switch 路由。
 - OpenStyle 管线：结构化样式模型、SLD 编译、比例尺分层、沿线标注和预检规则。
-- 草稿预览：生成的 SLD 会写入 `__draft_preview`，再通过标准 GeoServer WMS 预览。
+- 适配器优先：Agent 依赖数据源、预览、发布和编译契约，不再直接调用 GeoServer API。
+- 草稿预览：GeoServer 适配器会生成图层级 `__draft_preview_*` 临时样式，再通过标准 WMS 预览。
 - 发布安全：只读模式、发布目标确认、生产环境确认、覆盖保护、覆盖原因和本地 SLD 校验。
 - 配置可迁移：导入/导出非敏感运行配置，API Key 和 GeoServer 密码保留在本机。
 - 可编辑制品：发布前可以查看、格式化、复制、diff 和手工修复生成的 SLD。
@@ -124,7 +125,7 @@ http://127.0.0.1:15721/v1
 3. 读取字段和可选 WFS 样本。
 4. 在对话中描述想要的地图风格。
 5. 让 Agent 生成 StyleModel 并编译 SLD。
-6. 通过 `__draft_preview` 预览草稿。
+6. 由当前适配器生成并渲染草稿预览。
 7. 检查 SLD 摘要、diff 和发布策略。
 8. 确认目标并发布到 GeoServer。
 
@@ -181,6 +182,8 @@ pnpm verify:dev
 
 ```text
 src/app                  React app 入口
+src/cartography          引擎无关的契约、写策略和编译器适配器
+src/adapters/geoserver   首个数据源、渲染和发布适配器
 src/features/style-agent 对话、地图预览、工具和 Agent 工作流
 src/services             GeoServer、AI、配置、凭据和审计服务
 src/styles               应用样式
@@ -205,9 +208,31 @@ docs/images              README 和文档图片
 - GeoServer VendorOption 沿线标注
 - 意图检查，避免 AI 跳过用户要求的标注
 
+## Cartography Adapter 架构
+
+产品核心不以 GeoServer 为边界：
+
+```text
+数据源 / 地图引擎
+        ↓
+CartographyAdapter
+        ↓
+Cartography Agent
+        ↓
+OpenStyle IR
+        ↓
+CompilerAdapter + RendererAdapter + PublisherAdapter
+```
+
+当前 GeoServer 适配器已经实现真实图层读取、WFS 样本、图层级草稿预览、已发布样式读取和受保护的 SLD 发布。后续可以接入 Mapbox/MapLibre、QGIS 或 Cesium，而不需要把引擎专用 API 重新写进 Agent Runtime。
+
+写策略在适配器边界强制执行。即使模型直接尝试调用发布工具，只读会话、未确认的生产会话和未授权覆盖也无法写入。
+
 ## 路线图
 
 - 发布 OpenStyle npm 包并移除本地 tarball 依赖。
+- 把渲染、评价和修正拆成引擎无关的 Agent 工具。
+- 在 GeoServer 参考适配器契约稳定后增加 Mapbox/MapLibre 和 QGIS 适配器。
 - 完善干净 clone 的安装说明。
 - 增强 Agent reasoning 展示。
 - 在对话时间线中加入 SLD diff 卡片。

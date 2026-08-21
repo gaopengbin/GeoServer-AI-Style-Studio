@@ -24,6 +24,8 @@
     "src/env.d.ts",
     "src/main.tsx",
     "src/app/**/*.tsx",
+    "src/adapters/**/*.ts",
+    "src/cartography/**/*.ts",
     "src/features/**/*.ts",
     "src/features/**/*.tsx",
     "src/services/ai/**/*.ts",

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1",
     "verify:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -CheckDevServer",
+    "test:cartography-policy": "node scripts/check-cartography-policy.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",

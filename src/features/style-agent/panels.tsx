@@ -498,8 +498,6 @@ export function PreviewPanel(props: {
   baseUrl: string;
   credential?: GeoServerCredential;
   draftAvailable: boolean;
-  /** 本地 draft SLD 内容——draft 模式下作为 SLD_BODY 内联到 WMS 请求，实现"发布前预览" */
-  draftSld?: string;
   geoStatus: string;
   layer?: Layer;
   mode: PreviewMode;
@@ -522,7 +520,7 @@ export function PreviewPanel(props: {
 
   const wmsParams = useMemo(() => {
     // 所有模式都走 STYLES=<样式名> 的标准 GET WMS。
-    // draft 模式下 activeStyle 会被上层设成 <workspace>:__draft_preview（generate_style 已把 SLD upsert 到这个服务端样式名）
+    // draft 模式下 activeStyle 来自 Cartography Adapter 返回的临时预览产物。
     return {
       FORMAT: "image/png",
       LAYERS: props.layer ? layerName(props.layer) : "",
@@ -688,7 +686,7 @@ export function PreviewPanel(props: {
       </div>
       <div className={`preview-status mode-${props.mode}`}>
         {props.previewStatus}
-        {props.mode === "draft" ? " 草稿 SLD 发布前仅保存在本地。" : ""}
+        {props.mode === "draft" ? " 当前显示适配器生成的临时渲染产物。" : ""}
       </div>
       <div className="map-canvas">
         {props.baseUrl && props.layer ? (

@@ -22,6 +22,9 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { geoServerCartographyAdapter } from "@/adapters/geoserver/cartography-adapter";
+import type { CartographyDraftPreviewResult, CartographySession, CartographyStyleArtifact } from "@/cartography/contracts";
+import { openStyleSldCompiler } from "@/cartography/openstyle-sld-compiler";
 import {
   CCSWITCH_DEFAULT_BASE_URL,
   completionEndpointUrl,
@@ -31,7 +34,7 @@ import {
   listModelsWithRuntimeConfig,
   normalizeBaseUrl,
 } from "@/services/ai/client";
-import { DRAFT_PREVIEW_STYLE_NAME, runAgentTurn, type AgentEffects, type AgentState, type AgentToolkit, type PreviewMode as AgentPreviewMode } from "./agent-runtime";
+import { runAgentTurn, type AgentEffects, type AgentState, type AgentToolkit, type PreviewMode as AgentPreviewMode } from "./agent-runtime";
 import { lastAgentFetchDebug } from "@/services/ai/agent-model";
 import type { ModelMessage } from "ai";
 import {
@@ -50,21 +53,10 @@ import {
   loadRuntimeSecret,
   saveRuntimeSecret,
 } from "@/services/config/secrets";
-import { probe } from "@/services/geoserver";
-import {
-  createStyle,
-  describeFeatureType,
-  fetchFeatureSamples,
-  getStyleBody,
-  listAllLayers,
-  listStyles,
-  putStyleBody,
-  setLayerStyles,
-} from "@/services/geoserver-api";
 import { listPublishAuditRecords, savePublishAuditRecord } from "@/services/publish-audit";
 import { isTauri } from "@/services/tauri";
 import type { Layer, PublishRecord, StyleModel } from "@/types";
-import { compileToSld, formatSld, validateStyleModel } from "@/utils/sld-compiler";
+import { formatSld } from "@/utils/sld-compiler";
 import {
   createCredential,
   hasVersionSuffix,
@@ -114,6 +106,7 @@ type PreviewMode = "server" | "draft" | "published";
 type GeneratedDraft = {
   layer: Layer;
   model: StyleModel | null;
+  artifact: CartographyStyleArtifact;
   sld: string;
   styleName: string;
 };
@@ -251,6 +244,7 @@ export function StyleAgentWorkspace() {
   const [serverDiffStatus, setServerDiffStatus] = useState("尚未同步服务端样；");
   const [selectedVersionId, setSelectedVersionId] = useState("");
   const [previewStyle, setPreviewStyle] = useState("");
+  const [draftPreviewStyle, setDraftPreviewStyle] = useState("");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("server");
   const [publishedPreviewStyle, setPublishedPreviewStyle] = useState("");
   const [previewCacheBust, setPreviewCacheBust] = useState("");
@@ -295,7 +289,42 @@ export function StyleAgentWorkspace() {
   const chatHistoryRef = useRef<ModelMessage[]>([]);
   const agentStateRef = useRef<AgentState>({
     config: config.ai,
-    credential: { base_url: "", username: "", password: "" },
+    cartography: {
+      source: { adapter: geoServerCartographyAdapter, session: {
+        adapterId: geoServerCartographyAdapter.id,
+        connection: { base_url: "", username: "", password: "" },
+        writePolicy: {
+          accessMode: "ro",
+          environment: "dev",
+          productionConfirmed: false,
+          allowOverwrite: false,
+          overwriteReason: "",
+        },
+      } },
+      renderer: { adapter: geoServerCartographyAdapter, session: {
+        adapterId: geoServerCartographyAdapter.id,
+        connection: { base_url: "", username: "", password: "" },
+        writePolicy: {
+          accessMode: "ro",
+          environment: "dev",
+          productionConfirmed: false,
+          allowOverwrite: false,
+          overwriteReason: "",
+        },
+      } },
+      publisher: { adapter: geoServerCartographyAdapter, session: {
+        adapterId: geoServerCartographyAdapter.id,
+        connection: { base_url: "", username: "", password: "" },
+        writePolicy: {
+          accessMode: "ro",
+          environment: "dev",
+          productionConfirmed: false,
+          allowOverwrite: false,
+          overwriteReason: "",
+        },
+      } },
+      compiler: openStyleSldCompiler,
+    },
     layers: [],
     selectedLayer: undefined,
     styleName: "",
@@ -309,8 +338,9 @@ export function StyleAgentWorkspace() {
     setStyleName: () => undefined,
     setGeneratedDraft: () => undefined,
     setServerSld: () => undefined,
+    setDraftPreview: () => undefined,
     setPreviewMode: () => undefined,
-    recordPublish: () => undefined,
+    recordPublish: async () => undefined,
     requestApproval: async () => true,
   });
   // 待用户确认的 approval 卡片队列：blockId -> resolve 函数
@@ -326,7 +356,12 @@ export function StyleAgentWorkspace() {
   // 每次 render 都把最新的 state / effects 同步到 refs，工具循环里读的就是这份
   agentStateRef.current = {
     config: config.ai,
-    credential: createCredential(config),
+    cartography: {
+      source: { adapter: geoServerCartographyAdapter, session: cartographySession() },
+      renderer: { adapter: geoServerCartographyAdapter, session: cartographySession() },
+      publisher: { adapter: geoServerCartographyAdapter, session: cartographySession() },
+      compiler: openStyleSldCompiler,
+    },
     layers,
     selectedLayer,
     styleName,
@@ -348,6 +383,7 @@ export function StyleAgentWorkspace() {
     },
     setGeneratedDraft: (draft) => {
       latestGeneratedDraft.current = draft;
+      setDraftPreviewStyle("");
       setStyleModel(draft.model);
       setPreviousSld(sld);
       setSld(draft.sld);
@@ -357,12 +393,15 @@ export function StyleAgentWorkspace() {
       setServerSld(nextSld);
       setServerDiffStatus(summary);
     },
+    setDraftPreview: (result) => {
+      applyDraftPreviewResult(result);
+    },
     setPreviewMode: (mode: AgentPreviewMode) => {
       setPreviewMode(mode);
       // 触发 cache bust，让 OL 重新 request 图（否则 STYLES/SLD_BODY 变了但 OL 不知道要 reload）
       setPreviewCacheBust(String(Date.now()));
     },
-    recordPublish: ({ layer, styleName: name, success, error }) => {
+    recordPublish: async ({ layer, styleName: name, success, overwritten, error }) => {
       if (success) {
         setPublishStatus(`已发布 ${layer.workspace}:${name}`);
         setPublishedPreviewStyle(`${layer.workspace}:${name}`);
@@ -371,6 +410,20 @@ export function StyleAgentWorkspace() {
         setLastPublishError(error ?? "发布失败");
         setPublishStatus(`发布失败：${error ?? "未知原因"}`);
       }
+      const record: PublishRecord = {
+        id: actionId("publish"),
+        action: success ? (overwritten ? "update-style" : "create-style") : "publish-style",
+        env: config.geoserver.env,
+        layer: layerName(layer),
+        newStyle: name,
+        oldStyle: layer.defaultStyle || "",
+        operator: "local-user",
+        status: success ? "success" : "failed",
+        time: new Date().toISOString(),
+      };
+      await savePublishAuditRecord(record).catch(() => record);
+      setAuditRecords((items) => [record, ...items].slice(0, 8));
+      setAuditStatus("发布审计已记录");
     },
     // 默认自动通过；真正带 UI 卡片的 requestApproval 在 runAgentDialogueTurn 里覆盖
     requestApproval: async () => true,
@@ -540,6 +593,7 @@ export function StyleAgentWorkspace() {
       const nextName = nextStyleName(layer);
       setStyleName(nextName);
       setPreviewStyle("");
+      setDraftPreviewStyle("");
       setPreviewMode("server");
       setPreviewStatus(`已选择图层 ${layerName(layer)}，正在预览服务端当前样式。`);
     }
@@ -567,11 +621,8 @@ export function StyleAgentWorkspace() {
 
   function activePreviewStyle() {
     if (previewMode === "published") return publishedPreviewStyle || previewStyle || selectedLayer?.defaultStyle || "";
-    // draft 模式：generate_style 已经把 SLD upsert 到 <ws>:__draft_preview，直接用这个样式名
     if (previewMode === "draft") {
-      if (selectedLayer && sld.trim()) {
-        return `${selectedLayer.workspace}:${DRAFT_PREVIEW_STYLE_NAME}`;
-      }
+      if (draftPreviewStyle) return draftPreviewStyle;
       return previewStyle || selectedLayer?.defaultStyle || "";
     }
     return selectedLayer?.defaultStyle || "";
@@ -586,12 +637,41 @@ export function StyleAgentWorkspace() {
     setPreviewMode(mode);
     setPreviewCacheBust(String(Date.now()));
     if (mode === "server") setPreviewStatus("正在预览 GeoServer 当前默认样式；");
-    if (mode === "draft") setPreviewStatus(sld ? "草稿 SLD 需发布后才能由 WMS 渲染，当前显示基线图层。" : "暂无生成草稿；");
+    if (mode === "draft") setPreviewStatus(draftPreviewStyle ? `正在预览适配器草稿：${draftPreviewStyle}` : "当前草稿尚无可用渲染产物。");
     if (mode === "published") setPreviewStatus(publishedPreviewStyle ? `正在预览已发布样式：${publishedPreviewStyle}` : "暂无已发布样式；");
   }
 
   function credential() {
     return createCredential(config);
+  }
+
+  function cartographySession(): CartographySession {
+    return {
+      adapterId: geoServerCartographyAdapter.id,
+      connection: credential(),
+      writePolicy: {
+        accessMode: config.geoserver.mode ?? "rw",
+        environment: config.geoserver.env,
+        productionConfirmed,
+        allowOverwrite,
+        overwriteReason,
+      },
+    };
+  }
+
+  function applyDraftPreviewResult(result: CartographyDraftPreviewResult) {
+    if (result.status === "ready") {
+      setDraftPreviewStyle(result.preview.styleRef);
+      setPreviewStatus(`正在预览适配器草稿：${result.preview.styleRef}`);
+      return;
+    }
+    setDraftPreviewStyle("");
+    const reason = result.detail || (result.reason === "read-only"
+      ? "当前适配器为只读模式，草稿保留在本地。"
+      : result.reason === "production-unconfirmed"
+        ? "生产环境未确认，未物化草稿预览。"
+        : "适配器未生成可用草稿预览。");
+    setPreviewStatus(reason);
   }
 
   async function minimizeWindow() {
@@ -642,9 +722,10 @@ export function StyleAgentWorkspace() {
     setGeoStatus("连接；");
     updateDiagnostic("geoserver", { state: "running", detail: "正在连接 GeoServer" });
     try {
-      const result = await probe(credential());
-      if (!result.ok) throw new Error(result.message || `HTTP ${result.status}`);
-      const loaded = await listAllLayers(credential());
+      const session = cartographySession();
+      const result = await geoServerCartographyAdapter.probe(session);
+      if (!result.ok) throw new Error(`HTTP ${result.status}`);
+      const loaded = await geoServerCartographyAdapter.listLayers(session);
       setLayers(loaded.layers);
       const layer = loaded.layers.find((item) => item.id === selectedLayerId) ?? loaded.layers[0];
       if (layer) {
@@ -654,7 +735,7 @@ export function StyleAgentWorkspace() {
       }
       setGeoStatus(`已连。"· ${loaded.layers.length} 图层`);
       setPreviewStatus(layer ? `已加。"${layerName(layer)} 。"WMS 预览。` : "已连接，但没有发现图层；");
-      updateDiagnostic("geoserver", { state: "ok", detail: `${loaded.layers.length} 个图层，延迟 ${result.latency_ms}ms` });
+      updateDiagnostic("geoserver", { state: "ok", detail: `${loaded.layers.length} 个图层，延迟 ${result.latencyMs}ms` });
       updateToolRun(runId, { state: "done", detail: "GeoServer 连接成功" });
       if (!options?.silent) {
         pushAssistant(
@@ -739,7 +820,8 @@ export function StyleAgentWorkspace() {
     );
     setBusy(true);
     try {
-      const samples = await fetchFeatureSamples(credential(), selectedLayer.workspace, selectedLayer.name, 8).catch(() => []);
+      const session = cartographySession();
+      const samples = await geoServerCartographyAdapter.fetchFeatureSamples(session, selectedLayer, 8).catch(() => []);
       const desiredName = slug(styleName || nextStyleName(selectedLayer));
       const result = await generateStyleModelWithRuntimeConfig({
         config: config.ai,
@@ -748,9 +830,10 @@ export function StyleAgentWorkspace() {
         prompt: userPrompt,
         samples,
       });
-      const validation = validateStyleModel(result.model);
+      const validation = openStyleSldCompiler.validateModel(result.model);
       if (!validation.ok) throw new Error(validation.errors.join("\n"));
-      const compiled = formatSld(compileToSld(result.model));
+      const artifact = openStyleSldCompiler.compile(result.model);
+      const compiled = artifact.body;
       const issues = [...validateModelFieldRefs(result.model, selectedLayer), ...validateSldPreflight(compiled)];
       setPreviousSld(sld);
       setSld(compiled);
@@ -759,11 +842,13 @@ export function StyleAgentWorkspace() {
       latestGeneratedDraft.current = {
         layer: selectedLayer,
         model: result.model,
+        artifact,
         sld: compiled,
         styleName: desiredName,
       };
-      setPreviewMode("draft");
-      setPreviewStatus("已生成草稿。发布并绑定到图层后，左侧 WMS 会显示新样式。");
+      const preview = await geoServerCartographyAdapter.prepareDraftPreview(session, selectedLayer, artifact);
+      applyDraftPreviewResult(preview);
+      setPreviewMode(preview.status === "ready" ? "draft" : "server");
       setPolicyIssues(issues);
       setPublishConfirmed(false);
       setProductionConfirmed(false);
@@ -794,7 +879,7 @@ export function StyleAgentWorkspace() {
       writeVersionHistory(nextHistory);
       setSelectedVersionId(record.id);
       updateAssistantMessage(thinkingMessageId, {
-        content: `样式草稿已生成：${desiredName}。\n\n${summarizeSld(compiled, result.model)}\n\n左侧已切到草稿预览。你可以继续说“发布”“再柔和一点”或“道路线宽减半”。`,
+        content: `样式草稿已生成：${desiredName}。\n\n${summarizeSld(compiled, result.model)}\n\n${preview.status === "ready" ? "左侧已切到适配器草稿预览。" : `草稿已保留在本地，预览未物化：${preview.detail ?? preview.reason}。`}你可以继续说“发布”“再柔和一点”或“道路线宽减半”。`,
         status: "done",
         source: "ai",
         reasoning: `已完成：AI 生成、SLD 编译、字段校验、发布前策略检查。\n模型路由：${describeRoute(config.ai)}`,
@@ -844,30 +929,21 @@ export function StyleAgentWorkspace() {
     const startedAt = new Date().toISOString();
     setBusy(true);
     try {
-      const styles = await listStyles(credential(), targetLayer.workspace);
-      const exists = styles.some((style) => style.name === name);
-      if (exists) await putStyleBody(credential(), targetLayer.workspace, name, publishSld);
-      else await createStyle(credential(), targetLayer.workspace, name, publishSld);
-      await setLayerStyles(credential(), targetLayer.workspace, targetLayer.name, {
-        name,
-        workspace: targetLayer.workspace,
+      const result = await geoServerCartographyAdapter.publishStyle(cartographySession(), {
+        layer: targetLayer,
+        styleName: name,
+        artifact: { format: "sld-1.0.0", body: publishSld },
+        overwriteExisting: allowOverwrite,
+        overwriteReason,
       });
-      const record: PublishRecord = {
-        id: actionId("publish"),
-        action: exists ? "update-style" : "create-style",
-        env: config.geoserver.env,
-        layer: layerName(targetLayer),
-        newStyle: name,
-        oldStyle: targetLayer.defaultStyle || "",
-        operator: "local-user",
-        status: "success",
-        time: new Date().toISOString(),
-      };
-      await savePublishAuditRecord(record).catch(() => record);
-      setAuditRecords((items) => [record, ...items].slice(0, 8));
-      setAuditStatus("发布审计已记；");
-      setPublishedPreviewStyle(name);
-      setPreviewStyle(name);
+      await agentEffectsRef.current.recordPublish({
+        layer: targetLayer,
+        styleName: name,
+        sld: publishSld,
+        success: true,
+        overwritten: result.overwritten,
+      });
+      setPreviewStyle(result.publishedStyle);
       setPreviewMode("published");
       setPreviewCacheBust(String(Date.now()));
       setPublishStatus(`已发。"· ${name}`);
@@ -886,6 +962,13 @@ export function StyleAgentWorkspace() {
       return true;
     } catch (error) {
       const message = shortError(error);
+      await agentEffectsRef.current.recordPublish({
+        layer: targetLayer,
+        styleName: name,
+        sld: publishSld,
+        success: false,
+        error: message,
+      });
       setLastPublishError(message);
       setPublishStatus("发布失败");
       updateToolRun(runId, { state: "error", detail: message });
@@ -903,7 +986,7 @@ export function StyleAgentWorkspace() {
     const name = slug(draft?.styleName ?? styleName ?? targetModel?.name ?? nextStyleName(targetLayer));
     const issues: PolicyIssue[] = [];
     if (!targetLayer) {
-      issues.push({ id: "missing-layer", severity: "block", title: "未选择图层", detail: "发布前必须选择真实 GeoServer 图层。" });
+      issues.push({ id: "missing-layer", severity: "block", title: "未选择图层", detail: "发布前必须选择当前数据源中的真实图层。" });
     }
     if (!targetSld.trim()) {
       issues.push({ id: "missing-sld", severity: "block", title: "缺少 SLD", detail: "请先生成或粘贴 SLD。" });
@@ -914,8 +997,14 @@ export function StyleAgentWorkspace() {
     if (config.geoserver.env === "prod" && !productionConfirmed) {
       issues.push({ id: "prod-confirm", severity: "block", title: "生产发布未确。", detail: "生产环境发布需要额外确认。" });
     }
+    if ((config.geoserver.mode ?? "rw") === "ro") {
+      issues.push({ id: "read-only", severity: "block", title: "当前连接为只读", detail: "只读适配器会话禁止草稿物化和正式发布。" });
+    }
+    if (allowOverwrite && !overwriteReason.trim()) {
+      issues.push({ id: "overwrite-reason", severity: "block", title: "缺少覆盖原因", detail: "允许覆盖已有样式时必须填写覆盖原因。" });
+    }
     if (!publishConfirmed) {
-      issues.push({ id: "target-confirm", severity: "warn", title: "发布目标未确。", detail: "建议发布前确认目标图层和样式名。" });
+      issues.push({ id: "target-confirm", severity: "block", title: "发布目标未确。", detail: "发布前必须确认目标图层和样式名。" });
     }
     issues.push(...validateModelFieldRefs(targetModel, targetLayer), ...validateSldPreflight(targetSld));
     setPolicyIssues(issues);
@@ -939,7 +1028,11 @@ export function StyleAgentWorkspace() {
     }
     setBusy(true);
     try {
-      const body = await getStyleBody(credential(), selectedLayer.workspace, slug(styleName));
+      const body = (await geoServerCartographyAdapter.readStyle(
+        cartographySession(),
+        selectedLayer,
+        slug(styleName),
+      )).body;
       setServerSld(body);
       setServerDiffStatus("已同步服务端样式差异");
       pushAssistant("已同步服务端 SLD，差异结果已更新到设置面板；");
@@ -1000,8 +1093,17 @@ export function StyleAgentWorkspace() {
     setStyleName(record.style);
     setPreviousSld(sld);
     setSld(record.sld);
-    setPreviewMode("draft");
-    pushAssistant(`已恢复版本：${record.style}，左侧将按草稿模式预览。`);
+    setDraftPreviewStyle("");
+    setPreviewMode("server");
+    if (selectedLayer) {
+      void geoServerCartographyAdapter
+        .prepareDraftPreview(cartographySession(), selectedLayer, { format: "sld-1.0.0", body: record.sld })
+        .then((result) => {
+          applyDraftPreviewResult(result);
+          if (result.status === "ready") setPreviewMode("draft");
+        });
+    }
+    pushAssistant(`已恢复版本：${record.style}。适配器会在允许写入时重新物化草稿预览。`);
   }
 
   async function exportRuntimeConfig() {
@@ -1085,7 +1187,7 @@ export function StyleAgentWorkspace() {
     }
     setBusy(true);
     try {
-      const schema = await describeFeatureType(credential(), selectedLayer.workspace, selectedLayer.name);
+      const schema = await geoServerCartographyAdapter.describeLayer(cartographySession(), selectedLayer);
       const fields = schema.attributes
         .slice(0, 24)
         .map((field) => `- ${field.name}：${field.type}${field.nillable ? "" : "，必。"}`)
@@ -1106,7 +1208,7 @@ export function StyleAgentWorkspace() {
     }
     setBusy(true);
     try {
-      const samples = await fetchFeatureSamples(credential(), selectedLayer.workspace, selectedLayer.name, 5);
+      const samples = await geoServerCartographyAdapter.fetchFeatureSamples(cartographySession(), selectedLayer, 5);
       if (!samples.length) {
         pushAssistant("WFS 未返回可用样本；");
         return;
@@ -1181,7 +1283,7 @@ export function StyleAgentWorkspace() {
     // 空 content——Reasoning 卡片会顶着显示 "AI 正在思考"，等 stream 出真文本再填
     const assistantId = pushAssistantThinking(
       "",
-      "启动工具循环，模型会按需调用 connect/select_layer/generate_style/publish_style。",
+      "启动工具循环，模型会按需调用 connect_source/select_layer/generate_style/publish_style。",
     );
     currentAgentTurnMessageRef.current = assistantId;
 
@@ -1656,8 +1758,7 @@ export function StyleAgentWorkspace() {
               activeStyle={activePreviewStyle()}
               baseUrl={config.geoserver.baseUrl}
               credential={selectedLayer ? credential() : undefined}
-              draftAvailable={Boolean(sld.trim())}
-              draftSld={sld}
+              draftAvailable={Boolean(draftPreviewStyle)}
               geoStatus={geoStatus}
               layer={selectedLayer}
               mode={previewMode}

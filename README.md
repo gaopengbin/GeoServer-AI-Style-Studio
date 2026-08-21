@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A desktop workbench for generating, previewing, validating, and publishing GeoServer SLD styles with an AI-assisted workflow.
+A desktop workbench for generating, previewing, validating, and publishing map styles with a Cartography Agent. GeoServer is the first complete adapter and reference workflow, not the boundary of the core architecture.
 
 GeoServer AI Style Studio is built for local GIS operators, cartographers, and GeoServer style authors. It connects to a real GeoServer instance, inspects layers and fields, asks an AI model to produce a structured StyleModel, compiles it into SLD, previews it through WMS, then runs publish checks before writing the style back to GeoServer.
 
@@ -14,7 +14,8 @@ GeoServer AI Style Studio is built for local GIS operators, cartographers, and G
 - Real GeoServer integration: REST, WMS, WFS samples, style upload, layer style binding, and publish audit.
 - AI style generation: supports Claude Messages, OpenAI-compatible chat routes, and local CC-Switch routing.
 - OpenStyle pipeline: structured style model, SLD compilation, scale ranges, line-following labels, and preflight checks.
-- Draft preview workflow: generated SLD is uploaded as `__draft_preview`, then previewed through standard GeoServer WMS.
+- Adapter-first core: the Agent depends on source, preview, publish, and compiler contracts instead of calling GeoServer APIs directly.
+- Draft preview workflow: the GeoServer adapter materializes a layer-scoped `__draft_preview_*` style, then previews it through standard WMS.
 - Publish safety: read-only mode, target confirmation, production confirmation, overwrite guard, overwrite reason, and local SLD validation.
 - Runtime portability: export/import non-secret settings while keeping API keys and GeoServer passwords local.
 - Editable artifact flow: inspect, format, copy, diff, and repair generated SLD before publishing.
@@ -124,7 +125,7 @@ The desktop app stores direct-route API keys through the local credential flow. 
 3. Fetch fields and optional WFS sample values.
 4. Describe the desired cartographic style in chat.
 5. Let the Agent generate a StyleModel and compile SLD.
-6. Preview the draft through `__draft_preview`.
+6. Let the active adapter materialize and render a draft preview.
 7. Review the SLD summary, diff, and publish checks.
 8. Confirm the target and publish the style to GeoServer.
 
@@ -181,6 +182,8 @@ pnpm verify:dev
 
 ```text
 src/app                  React app entry
+src/cartography          Engine-neutral contracts, write policy, and compiler adapters
+src/adapters/geoserver   First source/render/publish adapter implementation
 src/features/style-agent Chat, map preview, tools, and Agent workflow
 src/services             GeoServer, AI, config, credentials, audit
 src/styles               Application styles
@@ -205,9 +208,31 @@ Current OpenStyle capabilities used by this app:
 - line label placement with GeoServer vendor options
 - intent checks so AI does not silently skip requested labels
 
+## Cartography Adapter Architecture
+
+The product core is intentionally broader than GeoServer:
+
+```text
+Data source / map engine
+        ↓
+CartographyAdapter
+        ↓
+Cartography Agent
+        ↓
+OpenStyle IR
+        ↓
+CompilerAdapter + RendererAdapter + PublisherAdapter
+```
+
+The current GeoServer adapter implements real layer inspection, WFS samples, scoped draft preview, published-style reads, and guarded SLD publishing. Future adapters can target Mapbox/MapLibre, QGIS, or Cesium without moving those engine-specific APIs back into the Agent runtime.
+
+Write policy is enforced at the adapter boundary. Read-only sessions, unconfirmed production sessions, and unapproved overwrites cannot write even if a model attempts to call a publish tool directly.
+
 ## Roadmap
 
 - Publish OpenStyle packages to npm and remove the local tarball dependency.
+- Split render, critique, and repair into engine-neutral Agent tools.
+- Add Mapbox/MapLibre and QGIS adapters after the GeoServer reference adapter contract stabilizes.
 - Polish setup documentation for a clean external clone.
 - Add richer Agent reasoning display.
 - Add SLD diff cards in the conversation timeline.
