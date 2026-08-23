@@ -1,12 +1,16 @@
 # GeoServer AI Style Studio
 
+> 默认入口现已切换为 **GeoStyle Agent 作品广场**：5 个官方作品均基于真实数据和 OpenStyle 生成，并使用静态 WebP 缩略图；只有进入作品详情或创作页后才启动实时地图渲染。用户可以上传本地 GeoJSON/JSON 数据，或将官方作品一键 Remix 为可持久化的本地项目，再进入即时创作或 GeoServer 专业工作台。Preset 路径无需 GeoServer 或 AI API Key。
+
 [English](README.md) | **简体中文**
 
 本地桌面端 Cartography Agent 工作台，用 AI 辅助完成地图样式生成、预览、校验与发布。GeoServer 是第一个完整适配器和参考工作流，不是核心架构的唯一接入点。
 
 GeoServer AI Style Studio 面向本地 GIS 运维人员、地图制图人员和 GeoServer 样式作者。它可以连接真实 GeoServer，读取图层、字段和样本数据，让 AI 生成结构化 StyleModel，再编译成 SLD，通过 WMS 预览，最后经过发布检查后写回 GeoServer。
 
-![GeoServer AI Style Studio 截图](docs/images/style-studio-current.png)
+下图展示的是作品广场与即时创作入口之后保留的 GeoServer 专业工作台。
+
+![GeoServer AI Style Studio 专业工作台](docs/images/style-studio-current.png)
 
 ## 功能亮点
 

@@ -20,6 +20,19 @@ export default defineConfig(async () => ({
     watch: {
       ignored: ["**/src-tauri/**", "**/_shots/**", "**/app/**", "**/design/**"],
     },
+    proxy: {
+      "/__ccswitch": {
+        target: "http://127.0.0.1:15721",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__ccswitch/, ""),
+      },
+      "/__deepseek": {
+        target: "https://api.deepseek.com",
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/__deepseek/, ""),
+      },
+    },
   },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
   build: {

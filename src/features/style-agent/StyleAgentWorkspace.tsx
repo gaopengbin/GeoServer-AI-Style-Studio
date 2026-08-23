@@ -38,6 +38,8 @@ import { runAgentTurn, type AgentEffects, type AgentState, type AgentToolkit, ty
 import { lastAgentFetchDebug } from "@/services/ai/agent-model";
 import type { ModelMessage } from "ai";
 import {
+  DEEPSEEK_FLASH_MODEL,
+  DEEPSEEK_OFFICIAL_BASE_URL,
   exportRuntimeConfigText,
   hasStoredRuntimeConfig,
   importRuntimeConfigText,
@@ -97,6 +99,7 @@ import {
   VersionHistoryPanel,
 } from "./panels";
 import type { DiagnosticResult, MessageBlock, PolicyIssue, RunSummary, TimelineMessage, ToolRun, VersionRecord } from "./types";
+import type { AppLocale } from "@/i18n/locale";
 
 const viewModeStorageKey = "gisai:style-agent:view-mode";
 const selectedLayerStorageKey = "gisai:style-agent:selected-layer";
@@ -111,16 +114,17 @@ type GeneratedDraft = {
   styleName: string;
 };
 
-const initialMessages: TimelineMessage[] = [
-  {
+function initialMessages(locale: AppLocale): TimelineMessage[] {
+  return [{
     id: "m-hello",
     role: "assistant",
-    content:
-      "我是你的地图样式 Agent。左侧负责看效果，右侧只保留对话：你描述目标，我连接 GeoServer、调用 AI、生成 SLD，并把结果反馈给你。",
+    content: locale === "zh-CN"
+      ? "我是你的地图样式 Agent。左侧负责看效果，右侧只保留对话：你描述目标，我连接 GeoServer、调用 AI、生成 SLD，并把结果反馈给你。"
+      : "I’m your cartography agent. Describe the result you want; I’ll connect to GeoServer, inspect the data, generate an OpenStyle model and SLD, render it, and report the result.",
     status: "done",
     source: "ai",
-  },
-];
+  }];
+}
 
 function readShowAdvancedPreference() {
   try {
@@ -227,13 +231,15 @@ function commandReasoningText(action: ChatAction) {
   return "我会把详细步骤写入执行日志，主对话里只保留必要结果。";
 }
 
-export function StyleAgentWorkspace() {
+export function StyleAgentWorkspace({ locale, embedded = false }: { locale: AppLocale; embedded?: boolean }) {
+  const isZh = locale === "zh-CN";
+  const ui = (zh: string, en: string) => (isZh ? zh : en);
   const [config, setConfig] = useState<StoredRuntimeConfig>(() => readRuntimeConfig());
-  const [messages, setMessages] = useState<TimelineMessage[]>(initialMessages);
+  const [messages, setMessages] = useState<TimelineMessage[]>(() => initialMessages(locale));
   const [toolRuns, setToolRuns] = useState<ToolRun[]>([]);
   const [runSummaries, setRunSummaries] = useState<RunSummary[]>([]);
   const [versionHistory, setVersionHistory] = useState<VersionRecord[]>(() => readVersionHistory());
-  const [prompt, setPrompt] = useState("为当前图层生成一个现代、清晰、高对比度、适合深色底图的专业地图样式；");
+  const [prompt, setPrompt] = useState(() => ui("为当前图层生成一个现代、清晰、高对比度、适合深色底图的专业地图样式；", "Create a modern, clear, high-contrast professional style for the current layer on a dark basemap."));
   const [layers, setLayers] = useState<Layer[]>([]);
   const [selectedLayerId, setSelectedLayerId] = useState(() => readSelectedLayerPreference());
   const [styleName, setStyleName] = useState("ai_generated_style");
@@ -241,20 +247,20 @@ export function StyleAgentWorkspace() {
   const [sld, setSld] = useState("");
   const [previousSld, setPreviousSld] = useState("");
   const [serverSld, setServerSld] = useState("");
-  const [serverDiffStatus, setServerDiffStatus] = useState("尚未同步服务端样；");
+  const [serverDiffStatus, setServerDiffStatus] = useState(() => ui("尚未同步服务端样式", "Server style not synced"));
   const [selectedVersionId, setSelectedVersionId] = useState("");
   const [previewStyle, setPreviewStyle] = useState("");
   const [draftPreviewStyle, setDraftPreviewStyle] = useState("");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("server");
   const [publishedPreviewStyle, setPublishedPreviewStyle] = useState("");
   const [previewCacheBust, setPreviewCacheBust] = useState("");
-  const [previewStatus, setPreviewStatus] = useState("预览尚未加载");
-  const [geoStatus, setGeoStatus] = useState("未连；");
-  const [aiStatus, setAiStatus] = useState("未测；");
+  const [previewStatus, setPreviewStatus] = useState(() => ui("预览尚未加载", "Preview not loaded"));
+  const [geoStatus, setGeoStatus] = useState(() => ui("未连接", "Disconnected"));
+  const [aiStatus, setAiStatus] = useState(() => ui("未测试", "Not tested"));
   const [aiModels, setAiModels] = useState<{ id: string; ownedBy?: string }[]>([]);
-  const [aiModelsStatus, setAiModelsStatus] = useState("模型尚未加载");
-  const [publishStatus, setPublishStatus] = useState("尚未发布");
-  const [auditStatus, setAuditStatus] = useState("发布审计尚未加载");
+  const [aiModelsStatus, setAiModelsStatus] = useState(() => ui("模型尚未加载", "Models not loaded"));
+  const [publishStatus, setPublishStatus] = useState(() => ui("尚未发布", "Not published"));
+  const [auditStatus, setAuditStatus] = useState(() => ui("发布审计尚未加载", "Publishing audit not loaded"));
   const [auditRecords, setAuditRecords] = useState<PublishRecord[]>([]);
   const [lastPublishError, setLastPublishError] = useState("");
   const [publishConfirmed, setPublishConfirmed] = useState(false);
@@ -264,17 +270,38 @@ export function StyleAgentWorkspace() {
   const [requireVersionedName, setRequireVersionedName] = useState(true);
   const [policyIssues, setPolicyIssues] = useState<PolicyIssue[]>([]);
   const [diagnostics, setDiagnostics] = useState<DiagnosticResult[]>([
-    { id: "geoserver", label: "GeoServer 连接", state: "idle", detail: "尚未检。" },
-    { id: "ai", label: "AI 路由", state: "idle", detail: "尚未检。" },
-    { id: "wms", label: "WMS 预览", state: "idle", detail: "尚未检。" },
-    { id: "policy", label: "发布策略", state: "idle", detail: "尚未检。" },
+    { id: "geoserver", label: ui("GeoServer 连接", "GeoServer connection"), state: "idle", detail: ui("尚未检查", "Not checked") },
+    { id: "ai", label: ui("AI 路由", "AI route"), state: "idle", detail: ui("尚未检查", "Not checked") },
+    { id: "wms", label: ui("WMS 预览", "WMS preview"), state: "idle", detail: ui("尚未检查", "Not checked") },
+    { id: "policy", label: ui("发布策略", "Publishing policy"), state: "idle", detail: ui("尚未检查", "Not checked") },
   ]);
-  const [diagnosticStatus, setDiagnosticStatus] = useState("尚未运行诊断");
-  const [configPortabilityStatus, setConfigPortabilityStatus] = useState("运行配置导入/导出不会包含密钥");
+  const [diagnosticStatus, setDiagnosticStatus] = useState(() => ui("尚未运行诊断", "Diagnostics not run"));
+  const [configPortabilityStatus, setConfigPortabilityStatus] = useState(() => ui("运行配置导入/导出不会包含密钥", "Runtime config import/export never includes secrets"));
   const [showAdvanced, setShowAdvanced] = useState(() => readShowAdvancedPreference());
   const [busy, setBusy] = useState(false);
   const [secretsRestored, setSecretsRestored] = useState(false);
   const hasSavedRuntimeConfig = useMemo(() => hasStoredRuntimeConfig(), []);
+
+  useEffect(() => {
+    const defaultPromptZh = "为当前图层生成一个现代、清晰、高对比度、适合深色底图的专业地图样式；";
+    const defaultPromptEn = "Create a modern, clear, high-contrast professional style for the current layer on a dark basemap.";
+    setMessages((items) => items.map((message) => message.id === "m-hello" ? initialMessages(locale)[0] : message));
+    setPrompt((value) => value === defaultPromptZh || value === defaultPromptEn ? ui(defaultPromptZh, defaultPromptEn) : value);
+    setServerDiffStatus((value) => ["尚未同步服务端样式", "Server style not synced"].includes(value) ? ui("尚未同步服务端样式", "Server style not synced") : value);
+    setPreviewStatus((value) => ["预览尚未加载", "Preview not loaded"].includes(value) ? ui("预览尚未加载", "Preview not loaded") : value);
+    setGeoStatus((value) => ["未连接", "Disconnected"].includes(value) ? ui("未连接", "Disconnected") : value);
+    setAiStatus((value) => ["未测试", "Not tested"].includes(value) ? ui("未测试", "Not tested") : value);
+    setAiModelsStatus((value) => ["模型尚未加载", "Models not loaded"].includes(value) ? ui("模型尚未加载", "Models not loaded") : value);
+    setPublishStatus((value) => ["尚未发布", "Not published"].includes(value) ? ui("尚未发布", "Not published") : value);
+    setAuditStatus((value) => ["发布审计尚未加载", "Publishing audit not loaded"].includes(value) ? ui("发布审计尚未加载", "Publishing audit not loaded") : value);
+    setDiagnosticStatus((value) => ["尚未运行诊断", "Diagnostics not run"].includes(value) ? ui("尚未运行诊断", "Diagnostics not run") : value);
+    setConfigPortabilityStatus((value) => ["运行配置导入/导出不会包含密钥", "Runtime config import/export never includes secrets"].includes(value) ? ui("运行配置导入/导出不会包含密钥", "Runtime config import/export never includes secrets") : value);
+    setDiagnostics((items) => items.map((item) => item.state === "idle" ? {
+      ...item,
+      label: item.id === "geoserver" ? ui("GeoServer 连接", "GeoServer connection") : item.id === "ai" ? ui("AI 路由", "AI route") : item.id === "wms" ? ui("WMS 预览", "WMS preview") : ui("发布策略", "Publishing policy"),
+      detail: ui("尚未检查", "Not checked"),
+    } : item));
+  }, [locale]);
   const startupRestoreRan = useRef(false);
   const pendingAgentTurnId = useRef<string | null>(null);
   const pendingAgentResult = useRef<{
@@ -430,12 +457,15 @@ export function StyleAgentWorkspace() {
   };
 
   const aiEndpoint = completionEndpointUrl(config.ai);
+  const aiRouteDescription = isZh
+    ? describeRoute(config.ai).replace("key delegated to local router", "密钥由本地路由托管")
+    : describeRoute(config.ai);
   const aiSecretSource = config.ai.apiKey.trim()
-    ? "已在本机安全存储"
+    ? ui("已在本机安全存储", "Stored securely on this device")
     : config.ai.routeMode === "ccswitch"
-      ? "由 CC-Switch 本地路由托管"
-      : "未配。";
-  const geoserverSecretSource = config.geoserver.password ? "已在本机安全存储" : "未配。";
+      ? ui("由 CC-Switch 本地路由托管", "Managed by the local CC-Switch route")
+      : ui("未配置", "Not configured");
+  const geoserverSecretSource = config.geoserver.password ? ui("已在本机安全存储", "Stored securely on this device") : ui("未配置", "Not configured");
   const sldDiff = useMemo(() => summarizeSldDiff(previousSld, sld), [previousSld, sld]);
   const serverSldDiff = useMemo(() => summarizeSldDiff(serverSld, sld), [serverSld, sld]);
 
@@ -1106,6 +1136,20 @@ export function StyleAgentWorkspace() {
     pushAssistant(`已恢复版本：${record.style}。适配器会在允许写入时重新物化草稿预览。`);
   }
 
+  function useDeepSeekOfficial() {
+    updateConfig({
+      ...config,
+      ai: {
+        ...config.ai,
+        routeMode: "openai-compatible",
+        apiFormat: "openai-chat",
+        apiUrl: DEEPSEEK_OFFICIAL_BASE_URL,
+        model: DEEPSEEK_FLASH_MODEL,
+      },
+    });
+    setAiStatus(`已选择 · ${DEEPSEEK_FLASH_MODEL}`);
+  }
+
   async function exportRuntimeConfig() {
     const text = exportRuntimeConfigText(config);
     await navigator.clipboard.writeText(text);
@@ -1274,7 +1318,7 @@ export function StyleAgentWorkspace() {
   async function runAgentDialogueTurn(userText: string) {
     if (!canUseAiDialogue()) {
       pushAssistant(
-        "AI 路由还不可用。先在设置里接通 CC-Switch 或 OpenAI-compatible 路由，我才能开始工具循环。",
+        ui("AI 路由还不可用。先在设置里接通 CC-Switch 或 OpenAI-compatible 路由，我才能开始工具循环。", "The AI route is unavailable. Connect CC-Switch or an OpenAI-compatible route in Settings before starting the tool loop."),
         "error",
       );
       return;
@@ -1283,7 +1327,7 @@ export function StyleAgentWorkspace() {
     // 空 content——Reasoning 卡片会顶着显示 "AI 正在思考"，等 stream 出真文本再填
     const assistantId = pushAssistantThinking(
       "",
-      "启动工具循环，模型会按需调用 connect_source/select_layer/generate_style/publish_style。",
+      ui("启动工具循环，模型会按需调用 connect_source/select_layer/generate_style/publish_style。", "Starting the tool loop. The model will call connect_source, select_layer, generate_style, and publish_style as needed."),
     );
     currentAgentTurnMessageRef.current = assistantId;
 
@@ -1319,6 +1363,7 @@ export function StyleAgentWorkspace() {
         toolkit,
         history: chatHistoryRef.current,
         userInput: userText,
+        locale,
         callbacks: {
           onTextDelta: (delta) => {
             streamed += delta;
@@ -1330,7 +1375,7 @@ export function StyleAgentWorkspace() {
             });
           },
           onToolCall: ({ toolName, toolCallId, input }) => {
-            addToolRun(`AI 工具：${toolName}`, `call ${toolCallId}`, "Agent");
+            addToolRun(ui(`AI 工具：${toolName}`, `AI tool: ${toolName}`), `call ${toolCallId}`, "Agent");
             const inputPreview = input && typeof input === "object" ? JSON.stringify(input).slice(0, 160) : String(input ?? "");
             upsertMessageBlock(assistantId, {
               type: "tool-call",
@@ -1346,7 +1391,7 @@ export function StyleAgentWorkspace() {
           },
           onToolError: ({ toolCallId, toolName, error }) => {
             const message = error instanceof Error ? error.message : String(error);
-            addToolRun(`AI 工具错：${toolName ?? "?"}`, message, "Agent");
+            addToolRun(ui(`AI 工具错误：${toolName ?? "?"}`, `AI tool error: ${toolName ?? "?"}`), message, "Agent");
             if (toolCallId) patchMessageBlock(assistantId, toolCallId, { state: "error", errorMessage: message });
           },
           onFinish: () => {
@@ -1362,7 +1407,7 @@ export function StyleAgentWorkspace() {
       ].slice(-40);
 
       updateAssistantMessage(assistantId, {
-        content: streamed.trim() || "已完成本轮。",
+        content: streamed.trim() || ui("已完成本轮。", "This turn is complete."),
         status: "done",
         source: "ai",
       });
@@ -1399,7 +1444,7 @@ export function StyleAgentWorkspace() {
         if (d.error) parts.push(`fetch error: ${d.error}`);
       }
       updateAssistantMessage(assistantId, {
-        content: `本轮工具循环失败：\n\n${parts.join("\n")}`,
+        content: `${ui("本轮工具循环失败", "The tool loop failed")}:\n\n${parts.join("\n")}`,
         status: "error",
         source: "ai",
       });
@@ -1720,36 +1765,36 @@ export function StyleAgentWorkspace() {
   }, []);
 
   return (
-    <main className={`workspace ${showAdvanced ? "settings-open" : ""}`}>
-      <header className="desktop-titlebar" data-tauri-drag-region>
+    <main className={`workspace ${showAdvanced ? "settings-open" : ""} ${embedded ? "platform-embedded" : ""}`}>
+      {!embedded ? <header className="desktop-titlebar" data-tauri-drag-region>
         <div className="titlebar-brand" data-tauri-drag-region>
           <span className="traffic-dot red" />
           <span className="traffic-dot yellow" />
           <span className="traffic-dot green" />
           <strong data-tauri-drag-region>GeoServer AI Style Studio</strong>
-          <em data-tauri-drag-region>地图预览 · Agent 对话 · 中文优先</em>
+          <em data-tauri-drag-region>{ui("地图预览 · Agent 对话 · 中文优先", "Map preview · Agent workflow · OpenStyle pipeline")}</em>
         </div>
         <div className="titlebar-meta" data-tauri-drag-region>
-          <span className={layers.length ? "ready" : ""}>{layers.length ? `${layers.length} 图层` : "未连。"}</span>
+          <span className={layers.length ? "ready" : ""}>{layers.length ? ui(`${layers.length} 图层`, `${layers.length} layers`) : ui("未连接", "Disconnected")}</span>
           <span className={normalizeBaseUrl(config.ai) ? "ready" : ""}>
             {config.ai.routeMode === "ccswitch" ? "CC-Switch" : "OpenAI-compatible"}
           </span>
         </div>
         <div className="window-controls">
-          <button type="button" aria-label="打开设置" onClick={() => setAdvancedMode(true)}>
+          <button type="button" aria-label={ui("打开设置", "Open settings")} onClick={() => setAdvancedMode(true)}>
             <Settings2 size={14} />
           </button>
-          <button type="button" aria-label="最小化" onClick={() => void minimizeWindow()}>
+          <button type="button" aria-label={ui("最小化", "Minimize")} onClick={() => void minimizeWindow()}>
             <Minus size={14} />
           </button>
-          <button type="button" aria-label="最大化" onClick={() => void toggleMaximizeWindow()}>
+          <button type="button" aria-label={ui("最大化", "Maximize")} onClick={() => void toggleMaximizeWindow()}>
             <Maximize2 size={13} />
           </button>
-          <button type="button" aria-label="关闭" className="close" onClick={() => void closeWindow()}>
+          <button type="button" aria-label={ui("关闭", "Close")} className="close" onClick={() => void closeWindow()}>
             <X size={14} />
           </button>
         </div>
-      </header>
+      </header> : null}
 
       <ResizablePanelGroup direction="horizontal" className="workspace-main">
         <ResizablePanel defaultSize="66%" minSize="560px">
@@ -1763,15 +1808,16 @@ export function StyleAgentWorkspace() {
               layer={selectedLayer}
               mode={previewMode}
               modes={[
-                { id: "server", label: "服务。" },
-                { id: "draft", label: "草稿" },
-                { id: "published", label: "已发。" },
+                { id: "server", label: ui("服务端", "Server") },
+                { id: "draft", label: ui("草稿", "Draft") },
+                { id: "published", label: ui("已发布", "Published") },
               ]}
               onModeChange={setPreviewModeFromChat}
               onRefresh={refreshPreview}
               previewStatus={previewStatus}
               publishedStyle={publishedPreviewStyle}
               refreshKey={previewCacheBust}
+              locale={locale}
             />
           </section>
         </ResizablePanel>
@@ -1785,26 +1831,33 @@ export function StyleAgentWorkspace() {
                 <Bot size={18} />
               </div>
               <div>
-                <span>AI 配图 Agent</span>
-                <strong>{selectedLayer ? layerName(selectedLayer) : "先连接 GeoServer，然后直接描述你要的地图风格"}</strong>
+                <span>{ui("AI 配图 Agent", "Cartography Agent")}</span>
+                <strong>{selectedLayer ? layerName(selectedLayer) : ui("先连接 GeoServer，然后直接描述你要的地图风格", "Connect GeoServer, then describe the map style you want")}</strong>
               </div>
-              <em className={busy ? "working" : "idle"}>{busy ? "执行。" : "待命"}</em>
+              <div className="chat-header-actions">
+                <em className={busy ? "working" : "idle"}>{busy ? ui("执行中", "Running") : ui("待命", "Ready")}</em>
+                {embedded ? (
+                  <button type="button" aria-label={ui("打开模型设置", "Open model settings")} onClick={() => setAdvancedMode(true)}>
+                    <Settings2 size={15} />
+                  </button>
+                ) : null}
+              </div>
             </section>
 
-            <MessagesPanel messages={messages} onApprovalDecision={handleApprovalDecision} />
+            <MessagesPanel messages={messages} onApprovalDecision={handleApprovalDecision} locale={locale} />
 
             <PromptInput className="composer" onSubmit={handleComposerSubmit}>
               <PromptInputTextarea
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
-                placeholder="直接描述你想要的地图效果，例如：道路更清晰、水系用柔和蓝色、建筑降低存在感..."
+                placeholder={ui("直接描述你想要的地图效果，例如：道路更清晰、水系用柔和蓝色、建筑降低存在感...", "Describe the map you want, for example: clearer roads, softer blue water, and quieter buildings...")}
               />
               <PromptInputFooter className="composer-footer">
                 <PromptInputTools />
                 <PromptInputSubmit
                   disabled={busy || !prompt.trim()}
                   status={busy ? "submitted" : "ready"}
-                  aria-label={busy ? "AI 正在生成" : "发。"}
+                  aria-label={busy ? ui("AI 正在生成", "AI is generating") : ui("发送", "Send")}
                 >
                   {busy ? <Loader2 className="spin" size={18} /> : <Send size={18} />}
                 </PromptInputSubmit>
@@ -1815,20 +1868,20 @@ export function StyleAgentWorkspace() {
       </ResizablePanelGroup>
 
       {showAdvanced ? (
-        <section className="settings-overlay" aria-label="设置面板">
+        <section className="settings-overlay" aria-label={ui("设置面板", "Settings panel")}>
           <button
             type="button"
             className="settings-backdrop"
-            aria-label="关闭设置"
+            aria-label={ui("关闭设置", "Close settings")}
             onClick={() => setAdvancedMode(false)}
           />
           <aside className="settings-drawer">
             <header className="settings-drawer-header">
               <div>
-                <span>设置中心</span>
-                <strong>连接 · AI · 发布</strong>
+                <span>{ui("设置中心", "Settings")}</span>
+                <strong>{ui("连接 · AI · 发布", "Connections · AI · Publishing")}</strong>
               </div>
-              <button type="button" onClick={() => setAdvancedMode(false)} aria-label="关闭设置">
+              <button type="button" onClick={() => setAdvancedMode(false)} aria-label={ui("关闭设置", "Close settings")}>
                 <X size={16} />
               </button>
             </header>
@@ -1836,7 +1889,7 @@ export function StyleAgentWorkspace() {
             <div className="settings-drawer-content">
               <details className="settings-section" open>
                 <summary>
-                  <span>基础连接</span>
+                  <span>{ui("基础连接", "Connection")}</span>
                   <em>{geoStatus}</em>
                 </summary>
                 <div className="settings-section-body">
@@ -1847,17 +1900,18 @@ export function StyleAgentWorkspace() {
                     onLayerChange={updateSelectedLayer}
                     onPasswordChange={(password) => void updateGeoserverPassword(password)}
                     selectedLayerId={selectedLayerId}
+                    locale={locale}
                   />
                   <div className="settings-actions compact-actions">
                     <Button type="button" onClick={() => void connectGeoServer()} disabled={busy}>
                       {busy ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />}
-                      连接 GeoServer
+                      {ui("连接 GeoServer", "Connect GeoServer")}
                     </Button>
                     <Button type="button" variant="outline" onClick={() => void exportRuntimeConfig()} disabled={busy}>
-                      导出配置
+                      {ui("导出配置", "Export config")}
                     </Button>
                     <Button type="button" variant="outline" onClick={importRuntimeConfig} disabled={busy}>
-                      导入配置
+                      {ui("导入配置", "Import config")}
                     </Button>
                   </div>
                   <div className="config-portability-status">{configPortabilityStatus}</div>
@@ -1866,7 +1920,7 @@ export function StyleAgentWorkspace() {
 
               <details className="settings-section" open>
                 <summary>
-                  <span>AI 路由</span>
+                  <span>{ui("AI 路由", "AI route")}</span>
                   <em>{config.ai.routeMode === "ccswitch" ? "CC-Switch" : "OpenAI 兼容"}</em>
                 </summary>
                 <div className="settings-section-body">
@@ -1886,6 +1940,7 @@ export function StyleAgentWorkspace() {
                     onModelChange={(model) => updateConfig({ ...config, ai: { ...config.ai, model } })}
                     onRefreshModels={() => void refreshAiModels()}
                     onRouteModeChange={applyAiRouteMode}
+                    onUseDeepSeekOfficial={useDeepSeekOfficial}
                     onUseLocalCcswitch={() =>
                       updateConfig({
                         ...config,
@@ -1898,15 +1953,16 @@ export function StyleAgentWorkspace() {
                       })
                     }
                     passwordSource={geoserverSecretSource}
-                    routeDescription={describeRoute(config.ai)}
+                    routeDescription={aiRouteDescription}
                     routeMode={config.ai.routeMode}
+                    locale={locale}
                   />
                   <div className="settings-actions compact-actions">
                     <Button type="button" variant="outline" onClick={testAiRoute} disabled={busy}>
-                      测试 AI
+                      {ui("测试 AI", "Test AI")}
                     </Button>
                     <Button type="button" variant="outline" onClick={runDiagnostics} disabled={busy}>
-                      运行诊断
+                      {ui("运行诊断", "Run diagnostics")}
                     </Button>
                   </div>
                 </div>
@@ -1914,24 +1970,25 @@ export function StyleAgentWorkspace() {
 
               <details className="settings-section">
                 <summary>
-                  <span>生成与发布</span>
-                  <em>{sld.trim() ? publishStatus : "等待生成"}</em>
+                  <span>{ui("生成与发布", "Generate and publish")}</span>
+                  <em>{sld.trim() ? publishStatus : ui("等待生成", "Waiting for generation")}</em>
                 </summary>
                 <div className="settings-section-body">
                   <section className="generation-settings">
                     <label>
-                      样式名称
+                      {ui("样式名称", "Style name")}
                       <input value={styleName} onChange={(event) => updateStyleName(event.target.value)} />
                     </label>
                     <div className="settings-actions compact-actions">
                       <Button type="button" onClick={() => void publishGeneratedStyle()} disabled={busy || !sld}>
                         <Rocket size={15} />
-                        发布样式
+                        {ui("发布样式", "Publish style")}
                       </Button>
                       <Button type="button" variant="outline" onClick={() => void runPolicyCheck()} disabled={busy}>
-                        策略检。"                      </Button>
+                        {ui("策略检查", "Policy check")}
+                      </Button>
                       <Button type="button" variant="outline" onClick={syncServerStyleDiff} disabled={busy || !selectedLayer || !styleName}>
-                        同步差异
+                        {ui("同步差异", "Sync diff")}
                       </Button>
                     </div>
                   </section>
@@ -1965,20 +2022,21 @@ export function StyleAgentWorkspace() {
                     sldDiff={sld ? sldDiff : emptyDiff()}
                     styleModel={styleModel}
                     styleName={styleName}
+                    locale={locale}
                   />
                 </div>
               </details>
 
               <details className="settings-section">
                 <summary>
-                  <span>诊断与记布</span>
+                  <span>{ui("诊断与历史", "Diagnostics and history")}</span>
                   <em>{diagnosticStatus}</em>
                 </summary>
                 <div className="settings-section-body">
-                  <DiagnosticsPanel diagnostics={diagnostics} status={diagnosticStatus} icon={<CheckCircle2 size={15} />} />
-                  <RunSummaryPanel summaries={runSummaries} />
-                  <ToolRunsPanel toolRuns={toolRuns} />
-                  <VersionHistoryPanel selectedVersionId={selectedVersionId} versionHistory={versionHistory} onRestore={restoreVersion} />
+                  <DiagnosticsPanel diagnostics={diagnostics} status={diagnosticStatus} icon={<CheckCircle2 size={15} />} locale={locale} />
+                  <RunSummaryPanel summaries={runSummaries} locale={locale} />
+                  <ToolRunsPanel toolRuns={toolRuns} locale={locale} />
+                  <VersionHistoryPanel selectedVersionId={selectedVersionId} versionHistory={versionHistory} onRestore={restoreVersion} locale={locale} />
                 </div>
               </details>
             </div>

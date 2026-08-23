@@ -20,14 +20,35 @@ import {
   ReasoningContent,
   ReasoningTrigger,
 } from "@/components/ai-elements/reasoning";
-import type { AiApiFormat, AiRouteMode, StoredRuntimeConfig } from "@/services/config/local-config";
+import {
+  DEEPSEEK_FLASH_MODEL,
+  DEEPSEEK_OFFICIAL_BASE_URL,
+  DEEPSEEK_PRO_MODEL,
+  type AiApiFormat,
+  type AiRouteMode,
+  type StoredRuntimeConfig,
+} from "@/services/config/local-config";
 import type { GeoServerCredential } from "@/services/geoserver";
 import { fetchWmsUrlAsDataUrl } from "@/services/geoserver-api";
 import type { AiModelInfo, Layer, PublishRecord, StyleModel } from "@/types";
 import { layerName, summarizeSld } from "./helpers";
 import type { DiagnosticResult, MessageBlock, RunSummary, TimelineMessage, ToolRun, VersionRecord } from "./types";
+import type { AppLocale } from "@/i18n/locale";
+
+const tx = (locale: AppLocale, zh: string, en: string) => locale === "zh-CN" ? zh : en;
+
+function summarizeSldForLocale(sld: string, model: StyleModel | null, locale: AppLocale) {
+  if (locale === "zh-CN") return summarizeSld(sld, model);
+  if (!sld.trim()) return "SLD has not been generated yet.";
+  const ruleCount = (sld.match(/<Rule>/g) ?? []).length;
+  const symbolizerCount = (sld.match(/<(?:Point|Line|Polygon|Raster|Text)Symbolizer>/g) ?? []).length;
+  const classification = model?.classification ? `classification field: ${model.classification.field}` : "single-symbol style";
+  return `${ruleCount} rules, ${symbolizerCount} symbolizers, ${sld.length.toLocaleString()} characters, ${classification}`;
+}
 
 const MODEL_PRESETS = [
+  { label: "DeepSeek V4 Flash", value: DEEPSEEK_FLASH_MODEL },
+  { label: "DeepSeek V4 Pro", value: DEEPSEEK_PRO_MODEL },
   { label: "Claude Sonnet", value: "claude-sonnet-4-6" },
   { label: "Claude Opus", value: "claude-opus-4-7" },
   { label: "GPT-4.1", value: "gpt-4.1" },
@@ -59,13 +80,14 @@ export function DiagnosticsPanel(props: {
   diagnostics: DiagnosticResult[];
   status: string;
   icon: ReactNode;
+  locale: AppLocale;
 }) {
   return (
     <section className="diagnostics-panel">
       <div className="panel-title">
         <span>
           {props.icon}
-          运行诊断
+          {tx(props.locale, "运行诊断", "Diagnostics")}
         </span>
         <span>{props.status}</span>
       </div>
@@ -82,7 +104,7 @@ export function DiagnosticsPanel(props: {
   );
 }
 
-export function ToolRunsPanel(props: { toolRuns: ToolRun[] }) {
+export function ToolRunsPanel(props: { toolRuns: ToolRun[]; locale: AppLocale }) {
   function formatRunTime(value?: string) {
     if (!value) return "";
     const date = new Date(value);
@@ -101,9 +123,9 @@ export function ToolRunsPanel(props: { toolRuns: ToolRun[] }) {
 
   return (
     <section className="tool-runs">
-      <div className="panel-title">Agent 执行日志</div>
+      <div className="panel-title">{tx(props.locale, "Agent 执行日志", "Agent execution log")}</div>
       {props.toolRuns.length === 0 ? (
-        <div className="empty-tools">连接 GeoServer、测试 AI 或发布样式后，这里会显示执行步骤。</div>
+        <div className="empty-tools">{tx(props.locale, "连接 GeoServer、测试 AI 或发布样式后，这里会显示执行步骤。", "Steps appear here after connecting GeoServer, testing AI, or publishing a style.")}</div>
       ) : (
         props.toolRuns.map((run) => (
           <article key={run.id} className={`tool-card ${run.state}`}>
@@ -113,7 +135,7 @@ export function ToolRunsPanel(props: { toolRuns: ToolRun[] }) {
             </div>
             <em>{run.state}</em>
             <div className="tool-meta">
-              <span>{run.phase ?? "工作流"}</span>
+              <span>{run.phase ?? tx(props.locale, "工作流", "Workflow")}</span>
               {formatRunTime(run.startedAt) ? <span>{formatRunTime(run.startedAt)}</span> : null}
               {formatDuration(run) ? <span>{formatDuration(run)}</span> : null}
             </div>
@@ -125,7 +147,7 @@ export function ToolRunsPanel(props: { toolRuns: ToolRun[] }) {
   );
 }
 
-export function RunSummaryPanel(props: { summaries: RunSummary[] }) {
+export function RunSummaryPanel(props: { summaries: RunSummary[]; locale: AppLocale }) {
   function formatRunTime(value: string) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
@@ -141,9 +163,9 @@ export function RunSummaryPanel(props: { summaries: RunSummary[] }) {
 
   return (
     <section className="run-summaries">
-      <div className="panel-title">运行摘要</div>
+      <div className="panel-title">{tx(props.locale, "运行摘要", "Run summary")}</div>
       {props.summaries.length === 0 ? (
-        <div className="empty-tools">生成和发布结果会在这里汇总。</div>
+        <div className="empty-tools">{tx(props.locale, "生成和发布结果会在这里汇总。", "Generation and publishing results are summarized here.")}</div>
       ) : (
         props.summaries.map((summary) => (
           <article key={summary.id} className={`run-summary ${summary.status}`}>
@@ -154,7 +176,7 @@ export function RunSummaryPanel(props: { summaries: RunSummary[] }) {
             <em>{summary.status}</em>
             <p>{summary.detail}</p>
             <small>
-              {formatRunTime(summary.startedAt)} / {formatDuration(summary)} / {summary.toolRunIds.length} 个步骤
+              {formatRunTime(summary.startedAt)} / {formatDuration(summary)} / {summary.toolRunIds.length} {tx(props.locale, "个步骤", "steps")}
             </small>
           </article>
         ))
@@ -167,12 +189,13 @@ export function VersionHistoryPanel(props: {
   selectedVersionId: string;
   versionHistory: VersionRecord[];
   onRestore: (record: VersionRecord) => void;
+  locale: AppLocale;
 }) {
   return (
     <section className="version-history">
-      <div className="panel-title">版本历史</div>
+      <div className="panel-title">{tx(props.locale, "版本历史", "Version history")}</div>
       {props.versionHistory.length === 0 ? (
-        <div className="empty-tools">生成和发布过的样式会显示在这里。</div>
+        <div className="empty-tools">{tx(props.locale, "生成和发布过的样式会显示在这里。", "Generated and published styles appear here.")}</div>
       ) : (
         props.versionHistory.map((record) => (
           <article
@@ -187,7 +210,7 @@ export function VersionHistoryPanel(props: {
             <p>{record.summary}</p>
             <small>{record.time}</small>
             <button type="button" onClick={() => props.onRestore(record)} disabled={!record.sld}>
-              恢复 SLD
+              {tx(props.locale, "恢复 SLD", "Restore SLD")}
             </button>
           </article>
         ))
@@ -203,7 +226,7 @@ type ToolCallBlockData = Extract<MessageBlock, { type: "tool-call" }>;
  * 收起时只看到 "🔧 调用了 N 个工具" + 转圈/勾/叉；展开后每个工具一小行。
  * 卡片自身放在气泡末尾，避免撑爆回复气泡。
  */
-function ToolCallGroup(props: { blocks: ToolCallBlockData[] }) {
+function ToolCallGroup(props: { blocks: ToolCallBlockData[]; locale: AppLocale }) {
   const [open, setOpen] = useState(false);
   const { blocks } = props;
   if (blocks.length === 0) return null;
@@ -227,10 +250,10 @@ function ToolCallGroup(props: { blocks: ToolCallBlockData[] }) {
 
   const summaryText =
     running > 0
-      ? `正在执行 ${running} / ${blocks.length} 个工具`
+      ? tx(props.locale, `正在执行 ${running} / ${blocks.length} 个工具`, `Running ${running} / ${blocks.length} tools`)
       : error > 0
-        ? `${blocks.length} 个工具（${error} 个失败）`
-        : `已调用 ${blocks.length} 个工具`;
+        ? tx(props.locale, `${blocks.length} 个工具（${error} 个失败）`, `${blocks.length} tools (${error} failed)`)
+        : tx(props.locale, `已调用 ${blocks.length} 个工具`, `Called ${blocks.length} tools`);
 
   return (
     <div className={`mt-2 rounded-md border text-xs ${summaryTone}`}>
@@ -284,13 +307,14 @@ function ToolCallRow(props: { block: ToolCallBlockData }) {
 function ApprovalBlock(props: {
   block: Extract<MessageBlock, { type: "approval" }>;
   onDecide: (blockId: string, decision: "approved" | "denied") => void;
+  locale: AppLocale;
 }) {
   const { block, onDecide } = props;
   const pending = block.status === "pending";
   const stateNote: Record<typeof block.status, { label: string; className: string }> = {
-    pending: { label: "等待你的确认", className: "border-amber-300 bg-amber-50 text-amber-900" },
-    approved: { label: "已确认，正在执行", className: "border-emerald-300 bg-emerald-50 text-emerald-900" },
-    denied: { label: "已取消", className: "border-slate-300 bg-slate-50 text-slate-700" },
+    pending: { label: tx(props.locale, "等待你的确认", "Waiting for your confirmation"), className: "border-amber-300 bg-amber-50 text-amber-900" },
+    approved: { label: tx(props.locale, "已确认，正在执行", "Confirmed, running"), className: "border-emerald-300 bg-emerald-50 text-emerald-900" },
+    denied: { label: tx(props.locale, "已取消", "Cancelled"), className: "border-slate-300 bg-slate-50 text-slate-700" },
   };
   const s = stateNote[block.status];
   return (
@@ -312,14 +336,14 @@ function ApprovalBlock(props: {
               onClick={() => onDecide(block.id, "denied")}
               className="rounded border border-current bg-white px-3 py-1 text-xs font-medium hover:bg-slate-50"
             >
-              取消
+              {tx(props.locale, "取消", "Cancel")}
             </button>
             <button
               type="button"
               onClick={() => onDecide(block.id, "approved")}
               className="rounded bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700"
             >
-              确认执行
+              {tx(props.locale, "确认执行", "Confirm")}
             </button>
           </>
         ) : (
@@ -333,6 +357,7 @@ function ApprovalBlock(props: {
 export function MessagesPanel(props: {
   messages: TimelineMessage[];
   onApprovalDecision?: (messageId: string, blockId: string, decision: "approved" | "denied") => void;
+  locale: AppLocale;
 }) {
   const visibleMessages = props.messages.filter((message) => message.source !== "system" || message.role === "user");
 
@@ -358,10 +383,10 @@ export function MessagesPanel(props: {
                 {message.role === "assistant" && message.status === "thinking" ? (
                     <Reasoning isStreaming className="message-reasoning" defaultOpen={false}>
                     <ReasoningTrigger
-                      getThinkingMessage={() => <span>AI 正在思考</span>}
+                      getThinkingMessage={() => <span>{tx(props.locale, "AI 正在思考", "AI is thinking")}</span>}
                     />
                     <ReasoningContent>
-                      {message.reasoning ?? "正在理解你的需求。"}
+                      {message.reasoning ?? tx(props.locale, "正在理解你的需求。", "Understanding your request.")}
                     </ReasoningContent>
                   </Reasoning>
                 ) : null}
@@ -382,9 +407,10 @@ export function MessagesPanel(props: {
                           onDecide={(blockId, decision) =>
                             props.onApprovalDecision?.(message.id, blockId, decision)
                           }
+                          locale={props.locale}
                         />
                       ))}
-                      <ToolCallGroup blocks={toolBlocks} />
+                      <ToolCallGroup blocks={toolBlocks} locale={props.locale} />
                     </>
                   );
                 })()}
@@ -405,6 +431,7 @@ export function ConnectionStrip(props: {
   onLayerChange: (layerId: string) => void;
   onPasswordChange: (password: string) => void;
   selectedLayerId: string;
+  locale: AppLocale;
 }) {
   return (
     <section className="connection-strip">
@@ -421,7 +448,7 @@ export function ConnectionStrip(props: {
         />
       </label>
       <label>
-        用户名
+        {tx(props.locale, "用户名", "Username")}
         <input
           value={props.config.geoserver.username}
           onChange={(event) =>
@@ -433,7 +460,7 @@ export function ConnectionStrip(props: {
         />
       </label>
       <label>
-        密码
+        {tx(props.locale, "密码", "Password")}
         <input
           type="password"
           value={props.config.geoserver.password ?? ""}
@@ -441,9 +468,9 @@ export function ConnectionStrip(props: {
         />
       </label>
       <label>
-        图层
+        {tx(props.locale, "图层", "Layer")}
         <select value={props.selectedLayerId} onChange={(event) => props.onLayerChange(event.target.value)}>
-          <option value="">选择图层</option>
+          <option value="">{tx(props.locale, "选择图层", "Select layer")}</option>
           {props.layers.map((layer) => (
             <option key={layer.id} value={layer.id}>
               {layerName(layer)}
@@ -452,7 +479,7 @@ export function ConnectionStrip(props: {
         </select>
       </label>
       <label>
-        环境
+        {tx(props.locale, "环境", "Environment")}
         <select
           value={props.config.geoserver.env}
           onChange={(event) =>
@@ -472,7 +499,7 @@ export function ConnectionStrip(props: {
         </select>
       </label>
       <label>
-        权限
+        {tx(props.locale, "权限", "Access")}
         <select
           value={props.config.geoserver.mode ?? "rw"}
           onChange={(event) =>
@@ -485,8 +512,8 @@ export function ConnectionStrip(props: {
             })
           }
         >
-          <option value="rw">读写</option>
-          <option value="ro">只读</option>
+          <option value="rw">{tx(props.locale, "读写", "Read/write")}</option>
+          <option value="ro">{tx(props.locale, "只读", "Read-only")}</option>
         </select>
       </label>
     </section>
@@ -507,6 +534,7 @@ export function PreviewPanel(props: {
   previewStatus: string;
   publishedStyle: string;
   refreshKey: string;
+  locale: AppLocale;
 }) {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<OLMap | null>(null);
@@ -662,11 +690,11 @@ export function PreviewPanel(props: {
       <div className="canvas-toolbar">
         <span className="canvas-layer-title">
           <Map size={15} />
-          <strong>{layerName(props.layer)}</strong>
+          <strong>{props.layer ? layerName(props.layer) : tx(props.locale, "未选择图层", "No layer selected")}</strong>
           <em>{props.geoStatus}</em>
         </span>
         <div className="preview-toolbar-actions">
-          <div className="preview-mode-switch" aria-label="预览模式">
+          <div className="preview-mode-switch" aria-label={tx(props.locale, "预览模式", "Preview mode")}>
             {props.modes.map((mode) => (
               <button
                 key={mode.id}
@@ -680,26 +708,26 @@ export function PreviewPanel(props: {
             ))}
           </div>
           <button type="button" className="preview-refresh" onClick={props.onRefresh} disabled={!props.layer}>
-            刷新
+            {tx(props.locale, "刷新", "Refresh")}
           </button>
         </div>
       </div>
       <div className={`preview-status mode-${props.mode}`}>
         {props.previewStatus}
-        {props.mode === "draft" ? " 当前显示适配器生成的临时渲染产物。" : ""}
+        {props.mode === "draft" ? tx(props.locale, " 当前显示适配器生成的临时渲染产物。", " Showing the adapter's temporary render.") : ""}
       </div>
       <div className="map-canvas">
         {props.baseUrl && props.layer ? (
           <>
             <div ref={mapElementRef} className="ol-map-viewport" />
-            <div className="map-zoom-controls" aria-label="地图缩放控制">
-              <button type="button" onClick={() => zoomBy(-1)} aria-label="缩小地图">
+            <div className="map-zoom-controls" aria-label={tx(props.locale, "地图缩放控制", "Map zoom controls")}>
+              <button type="button" onClick={() => zoomBy(-1)} aria-label={tx(props.locale, "缩小地图", "Zoom out")}>
                 <Minus size={14} />
               </button>
-              <button type="button" onClick={() => zoomBy(1)} aria-label="放大地图">
+              <button type="button" onClick={() => zoomBy(1)} aria-label={tx(props.locale, "放大地图", "Zoom in")}>
                 <Plus size={14} />
               </button>
-              <button type="button" onClick={resetView} aria-label="重置地图视图">
+              <button type="button" onClick={resetView} aria-label={tx(props.locale, "重置地图视图", "Reset map view")}>
                 <Maximize2 size={14} />
               </button>
             </div>
@@ -707,8 +735,8 @@ export function PreviewPanel(props: {
         ) : (
           <div className="empty-preview">
             <Map size={48} />
-            <strong>连接 GeoServer 后，这里会显示可拖拽缩放的 OpenLayers 地图</strong>
-            <span>当前预览使用 GeoServer WMS 图层；后续可直接叠加 PBF / MVT 矢量瓦片。</span>
+            <strong>{tx(props.locale, "连接 GeoServer 后，这里会显示可拖拽缩放的 OpenLayers 地图", "Connect GeoServer to show an interactive OpenLayers map here")}</strong>
+            <span>{tx(props.locale, "当前预览使用 GeoServer WMS 图层；后续可直接叠加 PBF / MVT 矢量瓦片。", "The preview uses GeoServer WMS and can later overlay PBF / MVT vector tiles.")}</span>
           </div>
         )}
       </div>
@@ -732,10 +760,12 @@ export function AiRoutePanel(props: {
   onModelChange: (value: string) => void;
   onRefreshModels: () => void;
   onRouteModeChange: (value: AiRouteMode) => void;
+  onUseDeepSeekOfficial: () => void;
   onUseLocalCcswitch: () => void;
   passwordSource: string;
   routeDescription: string;
   routeMode: AiRouteMode;
+  locale: AppLocale;
 }) {
   return (
     <section className="ai-config">
@@ -750,7 +780,7 @@ export function AiRoutePanel(props: {
           className={props.routeMode === "openai-compatible" ? "selected" : ""}
           onClick={() => props.onRouteModeChange("openai-compatible")}
         >
-          OpenAI 兼容
+          {tx(props.locale, "OpenAI 兼容", "OpenAI compatible")}
         </button>
       </div>
       <div className="segmented protocol-switch">
@@ -770,20 +800,20 @@ export function AiRoutePanel(props: {
         </button>
       </div>
       <label className="field">
-        接口地址
+        {tx(props.locale, "接口地址", "Endpoint URL")}
         <input
           value={props.apiUrl}
-          placeholder="http://127.0.0.1:15721/v1"
+          placeholder={DEEPSEEK_OFFICIAL_BASE_URL}
           onChange={(event) => props.onApiUrlChange(event.target.value)}
         />
       </label>
       <div className="model-picker">
         <label className="field">
-          模型
+          {tx(props.locale, "模型", "Model")}
           <input
             value={props.model}
             list="ai-route-models"
-            placeholder="例如 claude-sonnet-4-6 / gpt-4.1"
+            placeholder={tx(props.locale, `例如 ${DEEPSEEK_FLASH_MODEL} / ${DEEPSEEK_PRO_MODEL}`, `e.g. ${DEEPSEEK_FLASH_MODEL} / ${DEEPSEEK_PRO_MODEL}`)}
             onChange={(event) => props.onModelChange(event.target.value)}
           />
         </label>
@@ -795,10 +825,10 @@ export function AiRoutePanel(props: {
           ))}
         </datalist>
         <button type="button" onClick={props.onRefreshModels}>
-          刷新
+          {tx(props.locale, "刷新", "Refresh")}
         </button>
       </div>
-      <div className="model-presets" aria-label="模型预设">
+      <div className="model-presets" aria-label={tx(props.locale, "模型预设", "Model presets")}>
         {MODEL_PRESETS.map((preset) => (
           <button
             key={preset.value}
@@ -815,33 +845,38 @@ export function AiRoutePanel(props: {
         <input
           type="password"
           value={props.apiKey}
-          placeholder={props.routeMode === "ccswitch" ? "可选，可由本地路由托管" : "填写 OpenAI 兼容密钥"}
+          placeholder={props.routeMode === "ccswitch" ? tx(props.locale, "可选，可由本地路由托管", "Optional; managed by the local router") : tx(props.locale, "填写 OpenAI 兼容密钥", "Enter an OpenAI-compatible key")}
           onChange={(event) => props.onApiKeyChange(event.target.value)}
         />
       </label>
       <div className="route-footer">
-        <button type="button" className="route-preset" onClick={props.onUseLocalCcswitch}>
-          使用本地 CC-Switch
-        </button>
+        <div className="route-presets">
+          <button type="button" className="route-preset" onClick={props.onUseDeepSeekOfficial}>
+            {tx(props.locale, "使用 DeepSeek 官方", "Use official DeepSeek")}
+          </button>
+          <button type="button" className="route-preset" onClick={props.onUseLocalCcswitch}>
+            {tx(props.locale, "使用本地 CC-Switch", "Use local CC-Switch")}
+          </button>
+        </div>
         <div className="route-meta">
           <span>
-            <b>协议</b>
+            <b>{tx(props.locale, "协议", "Protocol")}</b>
             {props.apiFormat === "anthropic-messages" ? "Claude /v1/messages" : "OpenAI /chat/completions"}
           </span>
           <span>
-            <b>模型</b>
+            <b>{tx(props.locale, "模型", "Model")}</b>
             {props.modelsStatus}
           </span>
           <span>
-            <b>路由</b>
+            <b>{tx(props.locale, "路由", "Route")}</b>
             {props.routeDescription}
           </span>
           <span>
-            <b>端点</b>
-            {props.endpoint || "未配置"}
+            <b>{tx(props.locale, "端点", "Endpoint")}</b>
+            {props.endpoint || tx(props.locale, "未配置", "Not configured")}
           </span>
           <span>
-            <b>密钥</b>
+            <b>{tx(props.locale, "密钥", "Key")}</b>
             {props.keySource}
           </span>
           <span>
@@ -849,13 +884,16 @@ export function AiRoutePanel(props: {
             {props.passwordSource}
           </span>
           <span>
-            <b>状态</b>
+            <b>{tx(props.locale, "状态", "Status")}</b>
             {props.aiStatus}
           </span>
         </div>
       </div>
       {props.routeMode === "ccswitch" && !props.apiKey.trim() ? (
-        <div className="route-note">CC-Switch 模式可不填写密钥，由本地路由托管供应商凭据。</div>
+        <div className="route-note">{tx(props.locale, "CC-Switch 模式可不填写密钥，由本地路由托管供应商凭据。", "In CC-Switch mode, provider credentials may be managed by the local router.")}</div>
+      ) : null}
+      {props.routeMode === "openai-compatible" && props.apiUrl.replace(/\/+$/, "") === DEEPSEEK_OFFICIAL_BASE_URL ? (
+        <div className="route-note">{tx(props.locale, "当前直连 DeepSeek 官方 API。密钥只保存在本机凭据存储中，不会写入导出配置。", "Connected directly to the official DeepSeek API. The key stays in local credential storage and is excluded from exports.")}</div>
       ) : null}
     </section>
   );
@@ -891,29 +929,30 @@ export function ArtifactPanel(props: {
   sldDiff: SldDiffSummary;
   styleModel: StyleModel | null;
   styleName: string;
+  locale: AppLocale;
 }) {
   return (
     <section className="artifact-panel">
       <div className="panel-title">
         <span>
           <FileCode2 size={15} />
-          SLD 样式产物
+          {tx(props.locale, "SLD 样式产物", "SLD style artifact")}
         </span>
         <span>{props.publishStatus}</span>
       </div>
       <div className="sld-summary">
-        <strong>摘要</strong>
-        <span>{summarizeSld(props.sld, props.styleModel)}</span>
+        <strong>{tx(props.locale, "摘要", "Summary")}</strong>
+        <span>{summarizeSldForLocale(props.sld, props.styleModel, props.locale)}</span>
       </div>
       <div className="policy-panel">
-        <strong>发布策略</strong>
+        <strong>{tx(props.locale, "发布策略", "Publishing policy")}</strong>
         <label>
           <input
             type="checkbox"
             checked={props.requireVersionedName}
             onChange={(event) => props.onSetRequireVersionedName(event.target.checked)}
           />
-          要求样式名称带版本号
+          {tx(props.locale, "要求样式名称带版本号", "Require a versioned style name")}
         </label>
         <label>
           <input
@@ -921,23 +960,23 @@ export function ArtifactPanel(props: {
             checked={props.allowOverwrite}
             onChange={(event) => props.onSetAllowOverwrite(event.target.checked)}
           />
-          允许覆盖已有 GeoServer 样式
+          {tx(props.locale, "允许覆盖已有 GeoServer 样式", "Allow overwriting an existing GeoServer style")}
         </label>
         {props.allowOverwrite ? (
           <textarea
             className="overwrite-reason"
             value={props.overwriteReason}
             onChange={(event) => props.onSetOverwriteReason(event.target.value)}
-            placeholder="说明覆盖线上样式的原因"
+            placeholder={tx(props.locale, "说明覆盖线上样式的原因", "Explain why the existing style should be overwritten")}
             rows={3}
           />
         ) : null}
         <button type="button" onClick={props.onRunPolicyCheck} disabled={props.busy}>
-          运行策略检查
+          {tx(props.locale, "运行策略检查", "Run policy check")}
         </button>
         <div className="policy-issues">
           {props.policyIssues.length === 0 ? (
-            <span>尚未运行发布策略检查。</span>
+            <span>{tx(props.locale, "尚未运行发布策略检查。", "Publishing policy has not been checked yet.")}</span>
           ) : (
             props.policyIssues.map((issue) => (
               <article key={issue.id} className={issue.severity}>
@@ -955,7 +994,7 @@ export function ArtifactPanel(props: {
           onChange={(event) => props.onSetPublishConfirmed(event.target.checked)}
           disabled={!props.sld || !props.previewLayer}
         />
-        确认发布目标：{layerName(props.previewLayer)} → {props.styleName || "未命名样式"}
+        {tx(props.locale, "确认发布目标", "Confirm publish target")}: {props.previewLayer ? layerName(props.previewLayer) : tx(props.locale, "未选择图层", "No layer selected")} → {props.styleName || tx(props.locale, "未命名样式", "Unnamed style")}
       </label>
       <label className="publish-confirm production-confirm">
         <input
@@ -964,19 +1003,19 @@ export function ArtifactPanel(props: {
           onChange={(event) => props.onSetProductionConfirmed(event.target.checked)}
           disabled={props.geoserverEnv !== "prod" || !props.sld || !props.previewLayer}
         />
-        确认生产环境发布：{props.geoserverBaseUrl || "未配置 GeoServer"}
+        {tx(props.locale, "确认生产环境发布", "Confirm production publishing")}: {props.geoserverBaseUrl || tx(props.locale, "未配置 GeoServer", "GeoServer not configured")}
       </label>
       {props.lastPublishError ? (
         <div className="publish-error">
-          <strong>最近一次发布错误</strong>
+          <strong>{tx(props.locale, "最近一次发布错误", "Latest publishing error")}</strong>
           <span>{props.lastPublishError}</span>
         </div>
       ) : null}
       <details className="artifact-details">
-        <summary>差异比较</summary>
-        <DiffBlock title="与上一个生成 SLD 的差异" diff={props.sldDiff} />
+        <summary>{tx(props.locale, "差异比较", "Diff")}</summary>
+        <DiffBlock title={tx(props.locale, "与上一个生成 SLD 的差异", "Difference from the previous generated SLD")} diff={props.sldDiff} />
         <DiffBlock
-          title="与当前 GeoServer SLD 的差异"
+          title={tx(props.locale, "与当前 GeoServer SLD 的差异", "Difference from the current GeoServer SLD")}
           status={props.serverDiffStatus}
           diff={props.serverSldDiff}
           className="server-diff"
@@ -984,12 +1023,12 @@ export function ArtifactPanel(props: {
         />
       </details>
       <details className="artifact-details">
-        <summary>发布审计</summary>
+        <summary>{tx(props.locale, "发布审计", "Publishing audit")}</summary>
         <div className="audit-panel">
-          <strong>发布审计</strong>
+          <strong>{tx(props.locale, "发布审计", "Publishing audit")}</strong>
           <span>{props.auditStatus}</span>
           {props.auditRecords.length === 0 ? (
-            <small>暂无发布记录。</small>
+            <small>{tx(props.locale, "暂无发布记录。", "No publishing records.")}</small>
           ) : (
             props.auditRecords.slice(0, 4).map((record) => (
               <article key={record.id} className={record.status}>
@@ -1006,16 +1045,16 @@ export function ArtifactPanel(props: {
         </div>
       </details>
       <details className="artifact-details">
-        <summary>SLD 源码</summary>
+        <summary>{tx(props.locale, "SLD 源码", "SLD source")}</summary>
         <label className="sld-editor-wrap">
           <span className="sld-editor-header">
-            可编辑 SLD
+            {tx(props.locale, "可编辑 SLD", "Editable SLD")}
             <span>
               <button type="button" onClick={props.onFormatSld} disabled={!props.sld || props.busy}>
-                格式化
+                {tx(props.locale, "格式化", "Format")}
               </button>
               <button type="button" onClick={props.onCopySld} disabled={!props.sld}>
-                复制
+                {tx(props.locale, "复制", "Copy")}
               </button>
             </span>
           </span>
@@ -1023,7 +1062,7 @@ export function ArtifactPanel(props: {
             className="sld-editor"
             value={props.sld}
             onChange={(event) => props.onSldChange(event.target.value)}
-            placeholder="AI 生成的 StyleModel 会编译为 SLD 并显示在这里。发布前可以手动修正，然后运行策略检查。"
+            placeholder={tx(props.locale, "AI 生成的 StyleModel 会编译为 SLD 并显示在这里。发布前可以手动修正，然后运行策略检查。", "The AI-generated StyleModel is compiled to SLD here. You can edit it before running the policy check.")}
             spellCheck={false}
           />
         </label>

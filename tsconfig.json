@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
@@ -36,7 +36,8 @@
     "src/services/publish-audit.ts",
     "src/services/tauri.ts",
     "src/types/**/*.ts",
-    "src/utils/**/*.ts"
+    "src/utils/**/*.ts",
+    "src/works/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

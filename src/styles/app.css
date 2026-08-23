@@ -33,7 +33,7 @@
   color: #0f172a;
   background: #f6f8fb;
   font-family:
-    Inter, "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   font-synthesis: none;
   text-rendering: geometricPrecision;
 
@@ -66,7 +66,7 @@
 
 body {
   margin: 0;
-  min-width: 960px;
+  min-width: 720px;
   min-height: 100vh;
   overflow: hidden;
   background: var(--background);
@@ -617,6 +617,28 @@ pre {
   color: #9a3412;
 }
 
+.chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-header-actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(203, 213, 225, 0.82);
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+}
+
+.chat-header-actions button:hover {
+  border-color: rgba(37, 99, 235, 0.42);
+  color: #1d4ed8;
+}
+
 .ui-badge.ready {
   border-color: rgba(20, 184, 166, 0.35);
   background: var(--success-soft);
@@ -1100,6 +1122,11 @@ pre {
   color: #fff;
   font-size: 11px;
   font-weight: 800;
+}
+
+.route-presets {
+  display: grid;
+  gap: 6px;
 }
 
 .route-footer {

@@ -3,6 +3,7 @@ import type { Layer, StyleModel } from "@/types";
 export type CartographyAccessMode = "ro" | "rw";
 export type CartographyEnvironment = "dev" | "test" | "demo" | "prod";
 export type CartographyStyleFormat = "sld-1.0.0" | "mapbox-style" | "qml" | "cesium-style";
+export type CartographyRendererKind = "openlayers" | "wms-named-style" | "maplibre" | "qgis" | "cesium";
 
 export interface CartographyAdapterCapabilities {
   sourceInspection: boolean;
@@ -48,10 +49,39 @@ export interface CartographyStyleArtifact {
 
 export interface CartographyPreviewArtifact {
   adapterId: string;
-  renderer: "wms-named-style" | "maplibre" | "qgis" | "cesium";
+  renderer: CartographyRendererKind;
   layerId: string;
   styleRef: string;
   transient: boolean;
+}
+
+export interface CartographyRenderScenario {
+  id: string;
+  label: string;
+  projection: string;
+  extent: [number, number, number, number];
+  viewport: { width: number; height: number };
+  background: string;
+}
+
+export interface CartographyRenderArtifact {
+  id: string;
+  adapterId: string;
+  renderer: CartographyRendererKind;
+  sourceRef: string;
+  styleRef: string;
+  scenario: CartographyRenderScenario;
+  output: { kind: "interactive-map" | "image"; ref: string };
+  contentHash: string;
+  createdAt: string;
+  reproducible: boolean;
+  lineage?: {
+    agentRunId?: string;
+    styleModelNames: string[];
+    validator: string;
+    compiler: string;
+    sourceSnapshot: string;
+  };
 }
 
 export type CartographyDraftPreviewResult =

@@ -1,12 +1,16 @@
 # GeoServer AI Style Studio
 
+> The default entry is now the **GeoStyle Agent Gallery**: five official, real-data OpenStyle works rendered as static WebP thumbnails, with live map rendering deferred to the work detail and creation routes. Upload a local GeoJSON/JSON dataset or Remix an official work into a persistent local project, then continue in Instant Creation or the professional GeoServer workspace. The preset path requires no GeoServer account or AI API key.
+
 **English** | [简体中文](README.zh-CN.md)
 
 A desktop workbench for generating, previewing, validating, and publishing map styles with a Cartography Agent. GeoServer is the first complete adapter and reference workflow, not the boundary of the core architecture.
 
 GeoServer AI Style Studio is built for local GIS operators, cartographers, and GeoServer style authors. It connects to a real GeoServer instance, inspects layers and fields, asks an AI model to produce a structured StyleModel, compiles it into SLD, previews it through WMS, then runs publish checks before writing the style back to GeoServer.
 
-![GeoServer AI Style Studio screenshot](docs/images/style-studio-current.png)
+The screenshot below shows the professional GeoServer workspace retained behind the Gallery and Instant Creation routes.
+
+![GeoServer AI Style Studio professional workspace](docs/images/style-studio-current.png)
 
 ## Highlights
 

@@ -28,6 +28,9 @@ importers:
       '@openstyle/compiler':
         specifier: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
         version: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
+      '@openstyle/openlayers':
+        specifier: file:..\openstyle-tarballs\openstyle-openlayers-0.5.0.tgz
+        version: file:../openstyle-tarballs/openstyle-openlayers-0.5.0.tgz(ol@10.9.0)
       '@openstyle/schema':
         specifier: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
         version: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
@@ -414,6 +417,12 @@ packages:
   '@openstyle/compiler@file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz':
     resolution: {integrity: sha512-bd4SCKRTS06ALNwRyvjqFYVSSbej1taNBYamXnhmxcsId0/lMEPpRGrvq0Ckq/4Mcrv6703CHl0mgskv7uikAg==, tarball: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz}
     version: 0.5.0
+
+  '@openstyle/openlayers@file:../openstyle-tarballs/openstyle-openlayers-0.5.0.tgz':
+    resolution: {integrity: sha512-x6svxdPyHe7bBNfs+RPkatW4jtEjqI4HIV+L/epCWn9Am7GNkGZdcFSSHK6Ctv1oIfGnClVyYGndYfpee0u+EQ==, tarball: file:../openstyle-tarballs/openstyle-openlayers-0.5.0.tgz}
+    version: 0.5.0
+    peerDependencies:
+      ol: '>=10 <11'
 
   '@openstyle/schema@file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz':
     resolution: {integrity: sha512-BsEXmw80gz5vX0kXyMAu7u2TseN9AsM0VbSpa61bet4xAFvkU2YfvvGLB35Lg6vDiIZ21lP1qBExUfYaw1ifsA==, tarball: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz}
@@ -2099,6 +2108,10 @@ packages:
     resolution: {integrity: sha512-kJezFj9YFAMLeORyi7aCLxLbD5/qWMQnoMVlVPyHIll7lgRJCc3JVln9Vgl9nwQi0YkMnhdGTMNn7CkRRAptMg==}
     engines: {node: '>=18.0.0'}
 
+  eventsource-parser@3.1.1:
+    resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
+    engines: {node: '>=18.0.0'}
+
   eventsource@3.0.7:
     resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
     engines: {node: '>=18.0.0'}
@@ -3272,7 +3285,7 @@ snapshots:
       '@ai-sdk/provider': 4.0.2
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
-      eventsource-parser: 3.1.0
+      eventsource-parser: 3.1.1
       zod: 4.4.3
 
   '@ai-sdk/provider@4.0.2':
@@ -3447,6 +3460,11 @@ snapshots:
   '@openstyle/compiler@file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz':
     dependencies:
       '@openstyle/schema': file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
+
+  '@openstyle/openlayers@file:../openstyle-tarballs/openstyle-openlayers-0.5.0.tgz(ol@10.9.0)':
+    dependencies:
+      '@openstyle/schema': file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
+      ol: 10.9.0
 
   '@openstyle/schema@file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz':
     dependencies:
@@ -5113,6 +5131,8 @@ snapshots:
   etag@1.8.1: {}
 
   eventsource-parser@3.1.0: {}
+
+  eventsource-parser@3.1.1: {}
 
   eventsource@3.0.7:
     dependencies:
