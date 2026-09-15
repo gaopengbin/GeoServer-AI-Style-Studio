@@ -1,5 +1,9 @@
 # GeoServer AI Style Studio
 
+> 本仓库保留原 GeoServer 桌面工作台及历史。GeoStyle Web 平台已独立到
+> **gaopengbin/geostyle（私有）**；公共基础库位于
+> [OpenStyle](https://github.com/gaopengbin/openstyle)。详见[仓库归属](docs/repository-ownership.md)。
+
 [English](README.md) | **简体中文**
 
 本地桌面端 GeoServer SLD 样式工作台，用 AI 辅助完成样式生成、预览、校验与发布。

@@ -1,5 +1,10 @@
 # GeoServer AI Style Studio
 
+> This is the original GeoServer desktop workbench. The GeoStyle web platform is
+> maintained in **gaopengbin/geostyle** (private); reusable libraries live in
+> [OpenStyle](https://github.com/gaopengbin/openstyle).
+> See [repository ownership](docs/repository-ownership.md).
+
 **English** | [简体中文](README.zh-CN.md)
 
 A desktop workbench for generating, previewing, validating, and publishing GeoServer SLD styles with an AI-assisted workflow.
