@@ -41,7 +41,7 @@ export function createInstantRenderArtifact(input: { bundle: OpenStyleMapBundle;
   const contentHash = `fnv1a-${hashText(signature)}`;
   return {
     id: `render-${input.bundle.id}-${contentHash.slice(-8)}`,
-    adapterId: "local-openlayers-real-demo",
+    adapterId: input.evidence.adapterId,
     renderer: "openlayers",
     sourceRef,
     styleRef: `openstyle://${input.bundle.id}`,
@@ -50,6 +50,20 @@ export function createInstantRenderArtifact(input: { bundle: OpenStyleMapBundle;
     contentHash,
     createdAt: input.createdAt ?? new Date().toISOString(),
     reproducible: true,
-    lineage: { agentRunId: input.bundle.agentRunId, styleModelNames: [...input.evidence.modelNames], validator: input.evidence.validator, compiler: input.evidence.compiler, sourceSnapshot: sourceRef },
+    lineage: {
+      agentRunId: input.bundle.agentRunId,
+      intentRef: input.bundle.intentRef,
+      openStyleSchemaVersion: input.bundle.schemaVersion,
+      styleModelNames: [...input.evidence.modelNames],
+      validator: input.evidence.validator,
+      compiler: input.evidence.compiler,
+      capabilityNegotiation: {
+        adapterId: input.evidence.adapterId,
+        target: input.evidence.target,
+        native: [...input.evidence.nativeCapabilities],
+        emulated: [...input.evidence.emulatedCapabilities],
+      },
+      sourceSnapshot: sourceRef,
+    },
   };
 }

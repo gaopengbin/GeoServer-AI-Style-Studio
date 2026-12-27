@@ -37,15 +37,16 @@ This repository contains the React/Tauri rewrite of an earlier Vue prototype. Th
 
 Important dependency note:
 
-The current `package.json` consumes local OpenStyle tarballs:
+The repository vendors the exact OpenStyle integration tarballs used by the app:
 
 ```text
-../openstyle-tarballs/openstyle-schema-0.5.0.tgz
-../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
-../openstyle-tarballs/openstyle-ai-0.5.0.tgz
+vendor/openstyle/openstyle-schema-0.6.0.tgz
+vendor/openstyle/openstyle-adapter-0.6.0.tgz
+vendor/openstyle/openstyle-cartography-0.6.0.tgz
+vendor/openstyle/openstyle-openlayers-0.6.0.tgz
 ```
 
-Until OpenStyle is published to npm, a clean clone needs those tarballs beside this repository.
+They are built from the canonical OpenStyle monorepo and make a clean clone/CI install self-contained until the packages are published to npm.
 
 ## Quick Start
 
@@ -201,16 +202,20 @@ docs/images              README and documentation images
 
 The style generation path depends on the OpenStyle packages:
 
-- `@openstyle/schema`: validated style model schema
+- `@openstyle/schema`: whole-map `OpenStyle` and layer-level `StyleModel` schemas
+- `@openstyle/cartography`: data profile, intent, review, and repair contracts
+- `@openstyle/adapter`: explicit native/emulated/unsupported capability negotiation
 - `@openstyle/compiler`: StyleModel to SLD compiler
+- `@openstyle/openlayers`: deterministic whole-map renderer compiler
 - `@openstyle/ai`: prompts, model shaping, and AI-side rules
 
-Current OpenStyle capabilities used by this app:
+The Instant Creation path now uses:
 
-- scale-dependent styling
-- SLD preflight validation
-- line label placement with GeoServer vendor options
-- intent checks so AI does not silently skip requested labels
+- provenance-aware `LayerProfile` inspection
+- a separate `CartographyIntent` linked through `intentRef`
+- one canonical OpenStyle 0.6 whole-map root
+- capability negotiation before OpenLayers compilation
+- render lineage containing schema, adapter, target, and negotiated capabilities
 
 ## Cartography Adapter Architecture
 
@@ -223,20 +228,23 @@ CartographyAdapter
         ↓
 Cartography Agent
         ↓
-OpenStyle IR
+OpenStyle 0.6 whole-map root
         ↓
 CompilerAdapter + RendererAdapter + PublisherAdapter
 ```
 
-The current GeoServer adapter implements real layer inspection, WFS samples, scoped draft preview, published-style reads, and guarded SLD publishing. Future adapters can target Mapbox/MapLibre, QGIS, or Cesium without moving those engine-specific APIs back into the Agent runtime.
+The current GeoServer adapter implements real layer inspection, WFS samples, scoped draft preview, published-style reads, and guarded SLD publishing. OpenStyle now also includes whole-map OpenLayers and MapLibre compilers. The professional GeoServer workspace still uses its compatible layer-level `StyleModel → SLD` route and will migrate incrementally rather than pretending the workflows are already identical.
 
 Write policy is enforced at the adapter boundary. Read-only sessions, unconfirmed production sessions, and unapproved overwrites cannot write even if a model attempts to call a publish tool directly.
+
+See [GeoStyle Agent × OpenStyle 0.6 integration boundaries](docs/architecture/openstyle-0.6-integration.md) for the implemented chain, legacy-project migration, and the remaining professional-workspace boundary.
 
 ## Roadmap
 
 - Publish OpenStyle packages to npm and remove the local tarball dependency.
 - Split render, critique, and repair into engine-neutral Agent tools.
-- Add Mapbox/MapLibre and QGIS adapters after the GeoServer reference adapter contract stabilizes.
+- Migrate the professional GeoServer workspace from layer-only state to the canonical whole-map root.
+- Add QGIS and Cesium adapters through the same explicit capability contract.
 - Polish setup documentation for a clean external clone.
 - Add richer Agent reasoning display.
 - Add SLD diff cards in the conversation timeline.

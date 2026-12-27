@@ -32,7 +32,7 @@ export function WorkDetailPage(props: { locale: AppLocale; work: MapWork; onBack
           <h2>{copy.designNotes}</h2>
           <ul>
             <li><Check size={14} />{props.locale === "zh-CN" ? "主干道路、水系与城市结构获得清晰的视觉层级。" : "Primary roads, water, and urban form receive a clear visual hierarchy."}</li>
-            <li><Check size={14} />{props.locale === "zh-CN" ? `${props.work.bundle.entries.length} 条 OpenStyle 图层规则` : `${props.work.bundle.entries.length} OpenStyle layer rules`}</li>
+            <li><Check size={14} />{props.locale === "zh-CN" ? `${props.work.bundle.layers.length} 条 OpenStyle 图层规则` : `${props.work.bundle.layers.length} OpenStyle layer rules`}</li>
             <li><Check size={14} />{props.locale === "zh-CN" ? "Before 与 After 使用相同数据和视域" : "Before and After share the same data and view"}</li>
           </ul>
         </section>

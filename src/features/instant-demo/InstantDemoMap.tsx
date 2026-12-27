@@ -117,12 +117,28 @@ function geometryKind(type: string | undefined): InstantDataLayerProfile["geomet
 
 export function profileVectorSource(source: VectorSource, dataset: InstantMapDataset = demoMapDataset): InstantDataProfile {
   const features = source.getFeatures();
-  const groups = new Map<string, { geometry: InstantDataLayerProfile["geometry"]; count: number; fields: Set<string>; classes: Set<string>; names: Set<string> }>();
+  const capturedAt = new Date().toISOString();
+  const groups = new Map<string, {
+    geometry: InstantDataLayerProfile["geometry"];
+    count: number;
+    fields: Map<string, { types: Set<string>; samples: Set<string | number | boolean | null> }>;
+    classes: Set<string>;
+    names: Set<string>;
+  }>();
   for (const feature of features) {
     const id = String(feature.get("layer") ?? "unknown");
-    const current = groups.get(id) ?? { geometry: geometryKind(feature.getGeometry()?.getType()), count: 0, fields: new Set<string>(), classes: new Set<string>(), names: new Set<string>() };
+    const current = groups.get(id) ?? { geometry: geometryKind(feature.getGeometry()?.getType()), count: 0, fields: new Map(), classes: new Set<string>(), names: new Set<string>() };
     current.count += 1;
-    for (const key of feature.getKeys()) if (key !== "geometry" && key !== "layer") current.fields.add(key);
+    for (const key of feature.getKeys()) {
+      if (key === "geometry" || key === "layer") continue;
+      const value = feature.get(key);
+      const field = current.fields.get(key) ?? { types: new Set<string>(), samples: new Set<string | number | boolean | null>() };
+      field.types.add(value === null ? "null" : Array.isArray(value) ? "array" : typeof value);
+      if (field.samples.size < 8) {
+        field.samples.add(value == null || ["string", "number", "boolean"].includes(typeof value) ? value ?? null : JSON.stringify(value));
+      }
+      current.fields.set(key, field);
+    }
     const classValue = feature.get("class");
     if (classValue != null && current.classes.size < 16) current.classes.add(String(classValue));
     const name = feature.get("name");
@@ -133,7 +149,24 @@ export function profileVectorSource(source: VectorSource, dataset: InstantMapDat
     sourceId: dataset.sourceRef,
     location: dataset.name,
     totalFeatures: features.length,
-    layers: [...groups.entries()].map(([id, group]) => ({ id, geometry: group.geometry, featureCount: group.count, fields: [...group.fields].sort(), classValues: [...group.classes].sort(), sampleNames: [...group.names] })).sort((a, b) => a.id.localeCompare(b.id)),
+    layers: [...groups.entries()].map(([id, group]) => ({
+      id,
+      sourceRef: dataset.sourceRef,
+      role: id,
+      geometry: group.geometry,
+      crs: "EPSG:3857",
+      featureCount: group.count,
+      fields: [...group.fields.entries()].map(([name, field]) => ({
+        name,
+        type: [...field.types].sort().join(" | ") || "unknown",
+        sampleValues: [...field.samples],
+      })).sort((left, right) => left.name.localeCompare(right.name)),
+      sampleSize: group.count,
+      confidence: 1,
+      provenance: { method: "statistics" as const, localOnly: true, capturedAt },
+      classValues: [...group.classes].sort(),
+      sampleNames: [...group.names],
+    })).sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
 

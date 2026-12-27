@@ -1,25 +1,21 @@
-import { compileToOpenLayers, validateStyleModel } from "@openstyle/openlayers";
-import type { StyleModel } from "@openstyle/schema";
-import type { FeatureLike } from "ol/Feature";
+import { CartographyIntentSchema, type CartographyIntent } from "@openstyle/cartography";
+import { compileOpenStyleToOpenLayers } from "@openstyle/openlayers";
+import { StyleModelSchema, validateOpenStyle, type OpenStyle } from "@openstyle/schema";
 import type { StyleFunction } from "ol/style/Style";
 
-export interface OpenStyleLayerEntry {
-  id: string;
-  sourceLayers: string[];
-  zIndex: number;
-  model: StyleModel;
-}
-
-export interface OpenStyleMapBundle {
-  id: string;
+/**
+ * Product metadata around the canonical whole-map OpenStyle root.
+ * The rendering contract is inherited unchanged; intent remains a separate
+ * workflow object and is linked through intentRef.
+ */
+export interface OpenStyleMapBundle extends OpenStyle {
   title: string;
-  intent: string;
   background: string;
+  intent: CartographyIntent;
   createdBy: "baseline" | "preset" | "agent";
   presetId?: string;
   agentRunId?: string;
   requiredSourceLayers?: string[];
-  entries: OpenStyleLayerEntry[];
 }
 
 export interface InstantOpenStylePreset {
@@ -44,46 +40,61 @@ interface PresetPalette {
   poi: string;
 }
 
-function createPreset(id: string, title: string, intent: string, palette: PresetPalette): InstantOpenStylePreset {
-  const bundle: OpenStyleMapBundle = {
-    id: `openstyle-preset-${id}-v1`,
+export function createInstantCartographyIntent(id: string, title: string, request: string, background: string): CartographyIntent {
+  return CartographyIntentSchema.parse({
+    schemaVersion: "1.0.0",
+    id,
     title,
-    intent,
+    request,
+    medium: "interactive-map",
+    audience: ["map viewers"],
+    focusRoles: ["transportation", "water", "place"],
+    labelDensity: "restrained",
+    contrast: "medium",
+    scaleStrategy: "overview-to-detail",
+    paletteConstraints: { background },
+  });
+}
+
+function layer(id: string, sourceLayers: string[], zIndex: number, style: OpenStyle["layers"][number]["style"]): OpenStyle["layers"][number] {
+  return { id, selector: { sourceLayers, geometry: style.geom }, zIndex, style };
+}
+
+function createPreset(id: string, title: string, intent: string, palette: PresetPalette): InstantOpenStylePreset {
+  const bundleId = `openstyle-preset-${id}-v1`;
+  const bundle: OpenStyleMapBundle = {
+    schemaVersion: "0.6.0",
+    id: bundleId,
+    name: id,
+    title,
+    intentRef: `cartography-intent://${bundleId}-intent`,
+    intent: createInstantCartographyIntent(`${bundleId}-intent`, title, intent, palette.background),
     background: palette.background,
     createdBy: "preset",
     presetId: id,
-    entries: [
-      { id: "land", sourceLayers: ["landcover", "landuse", "park"], zIndex: 1, model: { name: `${id}_land`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.land, stroke: palette.landStroke, strokeWidth: 0.5 } } },
-      { id: "water", sourceLayers: ["water"], zIndex: 2, model: { name: `${id}_water`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.water, stroke: palette.waterStroke, strokeWidth: 1 } } },
-      { id: "waterway", sourceLayers: ["waterway"], zIndex: 3, model: { name: `${id}_waterway`, geom: "line", symbolizer: { kind: "line", stroke: palette.waterStroke, strokeWidth: 1.6, linecap: "round" } } },
-      { id: "buildings", sourceLayers: ["building"], zIndex: 4, model: { name: `${id}_buildings`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.building, stroke: palette.buildingStroke, strokeWidth: 0.55 } } },
-      {
-        id: "roads", sourceLayers: ["transportation"], zIndex: 7,
-        model: {
+    layers: [
+      layer("land", ["landcover", "landuse", "park"], 1, { name: `${id}_land`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.land, stroke: palette.landStroke, strokeWidth: 0.5 } }),
+      layer("water", ["water"], 2, { name: `${id}_water`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.water, stroke: palette.waterStroke, strokeWidth: 1 } }),
+      layer("waterway", ["waterway"], 3, { name: `${id}_waterway`, geom: "line", symbolizer: { kind: "line", stroke: palette.waterStroke, strokeWidth: 1.6, linecap: "round" } }),
+      layer("buildings", ["building"], 4, { name: `${id}_buildings`, geom: "polygon", symbolizer: { kind: "polygon", fill: palette.building, stroke: palette.buildingStroke, strokeWidth: 0.55 } }),
+      layer("roads", ["transportation"], 7, {
           name: `${id}_roads`, geom: "line",
           classification: {
             field: "class",
             classes: [{ label: "major", filter: { op: "in", value: ["motorway", "trunk", "primary", "secondary", "tertiary"] }, symbolizer: { kind: "line", stroke: palette.majorRoad, strokeWidth: 3.5, linecap: "round", linejoin: "round" } }],
             fallback: { kind: "line", stroke: palette.minorRoad, strokeWidth: 1.1, linecap: "round", linejoin: "round" },
           },
-        },
-      },
-      {
-        id: "road-labels", sourceLayers: ["transportation_name"], zIndex: 9,
-        model: {
+      }),
+      layer("road-labels", ["transportation_name"], 9, {
           name: `${id}_road_labels`, geom: "line",
           symbolizer: { kind: "line", stroke: "rgba(0,0,0,0)", strokeWidth: 0 },
           label: { field: "name", fontSize: 10.5, fontColor: palette.label, haloColor: palette.halo, haloWidth: 3, placement: { kind: "line", followLine: true, repeat: 190, spaceAround: 14 } },
-        },
-      },
-      {
-        id: "places", sourceLayers: ["place", "poi"], zIndex: 10,
-        model: {
+      }),
+      layer("places", ["place", "poi"], 10, {
           name: `${id}_places`, geom: "point",
           symbolizer: { kind: "point", shape: "circle", fill: palette.poi, stroke: palette.halo, strokeWidth: 1, size: 4 },
           label: { field: "name", fontSize: 10.5, fontColor: palette.label, haloColor: palette.halo, haloWidth: 3 },
-        },
-      },
+      }),
     ],
   };
   return { id, title, bundle, swatches: [palette.background, palette.majorRoad, palette.water] };
@@ -93,6 +104,10 @@ export interface OpenStyleCompileEvidence {
   validator: "@openstyle/schema";
   compiler: "@openstyle/openlayers";
   modelNames: string[];
+  adapterId: string;
+  target: string;
+  nativeCapabilities: string[];
+  emulatedCapabilities: string[];
   warnings: string[];
 }
 
@@ -102,43 +117,37 @@ export interface CompiledOpenStyleMap {
 }
 
 export const rawOpenStyleBundle: OpenStyleMapBundle = {
+  schemaVersion: "0.6.0",
   id: "openstyle-raw-shanghai-v1",
+  name: "raw-shanghai",
   title: "原始制图基线",
-  intent: "中性 GIS 基线，用于和 Agent 输出进行同数据、同视域比较。",
+  intentRef: "cartography-intent://openstyle-raw-shanghai-v1-intent",
+  intent: createInstantCartographyIntent("openstyle-raw-shanghai-v1-intent", "原始制图基线", "中性 GIS 基线，用于和 Agent 输出进行同数据、同视域比较。", "#eef2f6"),
   background: "#eef2f6",
   createdBy: "baseline",
-  entries: [
-    { id: "land", sourceLayers: ["landcover", "landuse", "park"], zIndex: 1, model: { name: "baseline_land", geom: "polygon", symbolizer: { kind: "polygon", fill: "#e7ebee", stroke: "#d7dde2", strokeWidth: 0.4 } } },
-    { id: "water", sourceLayers: ["water"], zIndex: 2, model: { name: "baseline_water", geom: "polygon", symbolizer: { kind: "polygon", fill: "#b8dce9", stroke: "#92c4d7", strokeWidth: 1 } } },
-    { id: "waterway", sourceLayers: ["waterway"], zIndex: 3, model: { name: "baseline_waterway", geom: "line", symbolizer: { kind: "line", stroke: "#92c4d7", strokeWidth: 1.4 } } },
-    { id: "buildings", sourceLayers: ["building"], zIndex: 4, model: { name: "baseline_buildings", geom: "polygon", symbolizer: { kind: "polygon", fill: "#d1d7dc", stroke: "#b9c2ca", strokeWidth: 0.6 } } },
-    {
-      id: "roads", sourceLayers: ["transportation"], zIndex: 7,
-      model: {
+  layers: [
+    layer("land", ["landcover", "landuse", "park"], 1, { name: "baseline_land", geom: "polygon", symbolizer: { kind: "polygon", fill: "#e7ebee", stroke: "#d7dde2", strokeWidth: 0.4 } }),
+    layer("water", ["water"], 2, { name: "baseline_water", geom: "polygon", symbolizer: { kind: "polygon", fill: "#b8dce9", stroke: "#92c4d7", strokeWidth: 1 } }),
+    layer("waterway", ["waterway"], 3, { name: "baseline_waterway", geom: "line", symbolizer: { kind: "line", stroke: "#92c4d7", strokeWidth: 1.4 } }),
+    layer("buildings", ["building"], 4, { name: "baseline_buildings", geom: "polygon", symbolizer: { kind: "polygon", fill: "#d1d7dc", stroke: "#b9c2ca", strokeWidth: 0.6 } }),
+    layer("roads", ["transportation"], 7, {
         name: "baseline_roads", geom: "line",
         classification: {
           field: "class",
           classes: [{ label: "主干道路", filter: { op: "in", value: ["motorway", "trunk", "primary", "secondary", "tertiary"] }, symbolizer: { kind: "line", stroke: "#ffffff", strokeWidth: 3.2 } }],
           fallback: { kind: "line", stroke: "#bcc6cf", strokeWidth: 1.1 },
         },
-      },
-    },
-    {
-      id: "road-labels", sourceLayers: ["transportation_name"], zIndex: 9,
-      model: {
+    }),
+    layer("road-labels", ["transportation_name"], 9, {
         name: "baseline_road_labels", geom: "line",
         symbolizer: { kind: "line", stroke: "rgba(0,0,0,0)", strokeWidth: 0 },
         label: { field: "name", fontSize: 10, fontColor: "#586575", haloColor: "#ffffff", haloWidth: 3, placement: { kind: "line", followLine: true, repeat: 180 } },
-      },
-    },
-    {
-      id: "places", sourceLayers: ["place", "poi"], zIndex: 10,
-      model: {
+    }),
+    layer("places", ["place", "poi"], 10, {
         name: "baseline_places", geom: "point",
         symbolizer: { kind: "point", shape: "circle", fill: "#64748b", stroke: "#ffffff", strokeWidth: 1, size: 4 },
         label: { field: "name", fontSize: 10, fontColor: "#526173", haloColor: "#ffffff", haloWidth: 3 },
-      },
-    },
+    }),
   ],
 };
 
@@ -160,64 +169,95 @@ export const instantOpenStylePresets: InstantOpenStylePreset[] = [
   }),
 ];
 
-export function validateOpenStyleMapBundle(bundle: OpenStyleMapBundle) {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const covered = new Set(bundle.entries.flatMap((entry) => entry.sourceLayers));
-  for (const layer of bundle.requiredSourceLayers ?? ["water", "building", "transportation"]) {
-    if (!covered.has(layer)) errors.push(`Agent style is missing required source layer: ${layer}`);
-  }
-  for (const entry of bundle.entries) {
-    const result = validateStyleModel(entry.model);
-    errors.push(...result.errors.map((error) => `${entry.id}: ${error}`));
-    warnings.push(...result.warnings.map((warning) => `${entry.id}: ${warning}`));
-  }
-  return { ok: errors.length === 0, errors, warnings };
+/** Upgrade the pre-0.6 Studio-local bundle shape stored in localStorage. */
+export function migrateOpenStyleMapBundle(value: unknown): OpenStyleMapBundle {
+  if (!value || typeof value !== "object") throw new Error("Invalid OpenStyle bundle");
+  const source = value as Record<string, unknown>;
+  const id = typeof source.id === "string" ? source.id : `openstyle-migrated-${Date.now()}`;
+  const title = typeof source.title === "string" ? source.title : "Migrated map style";
+  const background = typeof source.background === "string" ? source.background : "#eef2f6";
+  const request = typeof source.intent === "string"
+    ? source.intent
+    : (source.intent && typeof source.intent === "object" && typeof (source.intent as { request?: unknown }).request === "string"
+      ? String((source.intent as { request: string }).request)
+      : title);
+  const parsedIntent = CartographyIntentSchema.safeParse(source.intent);
+  const intent = parsedIntent.success
+    ? parsedIntent.data
+    : createInstantCartographyIntent(`${id}-intent`, title, request, background);
+
+  const rawLayers = Array.isArray(source.layers)
+    ? source.layers
+    : (Array.isArray(source.entries)
+      ? source.entries.map((entry) => {
+          const legacy = entry as { id?: unknown; sourceLayers?: unknown; zIndex?: unknown; model?: unknown };
+          const style = StyleModelSchema.parse(legacy.model);
+          return layer(
+            String(legacy.id ?? style.name),
+            Array.isArray(legacy.sourceLayers) ? legacy.sourceLayers.map(String) : [],
+            typeof legacy.zIndex === "number" ? legacy.zIndex : 0,
+            style,
+          );
+        })
+      : []);
+
+  const bundle: OpenStyleMapBundle = {
+    schemaVersion: "0.6.0",
+    id,
+    name: typeof source.name === "string" ? source.name : id,
+    title,
+    ...(typeof source.description === "string" ? { description: source.description } : {}),
+    background,
+    intentRef: typeof source.intentRef === "string" ? source.intentRef : `cartography-intent://${intent.id}`,
+    intent,
+    createdBy: source.createdBy === "agent" || source.createdBy === "preset" ? source.createdBy : "baseline",
+    ...(typeof source.presetId === "string" ? { presetId: source.presetId } : {}),
+    ...(typeof source.agentRunId === "string" ? { agentRunId: source.agentRunId } : {}),
+    ...(Array.isArray(source.requiredSourceLayers) ? { requiredSourceLayers: source.requiredSourceLayers.map(String) } : {}),
+    ...(source.metadata && typeof source.metadata === "object" ? { metadata: source.metadata as Record<string, unknown> } : {}),
+    ...(source.extensions && typeof source.extensions === "object" ? { extensions: source.extensions as OpenStyle["extensions"] } : {}),
+    layers: rawLayers.map((rawLayer) => {
+      const candidate = rawLayer as OpenStyle["layers"][number];
+      return {
+        ...candidate,
+        selector: candidate.selector,
+        style: StyleModelSchema.parse(candidate.style),
+      };
+    }),
+  };
+  const validation = validateOpenStyle(bundle);
+  if (!validation.ok) throw new Error(validation.errors.join("; "));
+  return bundle;
 }
 
-function featureGeometryKind(feature: FeatureLike) {
-  const type = feature.getGeometry()?.getType();
-  if (type === "Point" || type === "MultiPoint") return "point";
-  if (type === "LineString" || type === "MultiLineString") return "line";
-  return "polygon";
+export function validateOpenStyleMapBundle(bundle: OpenStyleMapBundle) {
+  const validation = validateOpenStyle(bundle);
+  const errors = [...validation.errors];
+  const warnings = [...validation.warnings];
+  const intentValidation = CartographyIntentSchema.safeParse(bundle.intent);
+  if (!intentValidation.success) errors.push(...intentValidation.error.issues.map((issue) => `intent.${issue.path.join(".")}: ${issue.message}`));
+  const covered = new Set(bundle.layers.flatMap((item) => item.selector.sourceLayers ?? []));
+  for (const sourceLayer of bundle.requiredSourceLayers ?? ["water", "building", "transportation"]) {
+    if (!covered.has(sourceLayer)) errors.push(`Agent style is missing required source layer: ${sourceLayer}`);
+  }
+  return { ok: errors.length === 0, errors, warnings };
 }
 
 export function compileOpenStyleMapBundle(bundle: OpenStyleMapBundle): CompiledOpenStyleMap {
   const validation = validateOpenStyleMapBundle(bundle);
   if (!validation.ok) throw new Error(validation.errors.join("; "));
-  const compiled = bundle.entries.map((entry) => ({ entry, result: compileToOpenLayers(entry.model) }));
-  const compiledBySourceLayer = new Map<string, typeof compiled>();
-  for (const item of compiled) {
-    for (const sourceLayer of item.entry.sourceLayers) {
-      const candidates = compiledBySourceLayer.get(sourceLayer) ?? [];
-      candidates.push(item);
-      compiledBySourceLayer.set(sourceLayer, candidates);
-    }
-  }
-  const zIndexedStyles = new WeakSet<object>();
-  const styleFunction: StyleFunction = (feature, resolution) => {
-    const sourceLayer = String(feature.get("layer") ?? "");
-    const geometryKind = featureGeometryKind(feature);
-    for (const item of compiledBySourceLayer.get(sourceLayer) ?? []) {
-      if (item.entry.model.geom !== geometryKind) continue;
-      const style = item.result.styleFunction(feature, resolution);
-      const styles = style == null ? [] : Array.isArray(style) ? style : [style];
-      for (const renderedStyle of styles) {
-        if (zIndexedStyles.has(renderedStyle)) continue;
-        renderedStyle.setZIndex(item.entry.zIndex);
-        zIndexedStyles.add(renderedStyle);
-      }
-      if (styles.length > 0) return styles;
-    }
-    return undefined;
-  };
+  const compiled = compileOpenStyleToOpenLayers(bundle);
   return {
-    styleFunction,
+    styleFunction: compiled.styleFunction,
     evidence: {
       validator: "@openstyle/schema",
       compiler: "@openstyle/openlayers",
-      modelNames: bundle.entries.map((entry) => entry.model.name),
-      warnings: [...validation.warnings, ...compiled.flatMap(({ entry, result }) => result.warnings.map((warning) => `${entry.id}: ${warning}`))],
+      modelNames: bundle.layers.map((item) => item.style.name),
+      adapterId: compiled.negotiation.adapterId,
+      target: compiled.negotiation.target,
+      nativeCapabilities: compiled.negotiation.native,
+      emulatedCapabilities: compiled.negotiation.emulated,
+      warnings: [...validation.warnings, ...compiled.warnings],
     },
   };
 }

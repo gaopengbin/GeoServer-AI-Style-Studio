@@ -1,4 +1,4 @@
-import type { OpenStyleMapBundle } from "@/features/instant-demo/openstyle-map";
+import { migrateOpenStyleMapBundle, type OpenStyleMapBundle } from "@/features/instant-demo/openstyle-map";
 import type { InstantMapDataset } from "@/features/instant-demo/dataset";
 import type { InstantRenderThumbnail } from "@/features/instant-demo/model";
 
@@ -48,12 +48,18 @@ function initialGeneration(project: LocalCartographyProject): LocalProjectGenera
 
 function normalizeProject(project: LocalCartographyProject): LocalCartographyProject {
   const createdAt = project.createdAt ?? project.updatedAt;
-  const generations = (project.generations?.length ? project.generations : initialGeneration(project)).map((generation) => ({
-    ...generation,
-    thumbnail: generation.thumbnail?.bundleId === generation.bundle.id ? generation.thumbnail : undefined,
-  }));
-  const thumbnail = project.thumbnail?.bundleId === project.bundle.id ? project.thumbnail : undefined;
-  return { ...project, thumbnail, createdAt, generations };
+  const bundle = migrateOpenStyleMapBundle(project.bundle);
+  const normalizedProject = { ...project, bundle };
+  const generations = (project.generations?.length ? project.generations : initialGeneration(normalizedProject)).map((generation) => {
+    const generationBundle = migrateOpenStyleMapBundle(generation.bundle);
+    return {
+      ...generation,
+      bundle: generationBundle,
+      thumbnail: generation.thumbnail?.bundleId === generationBundle.id ? generation.thumbnail : undefined,
+    };
+  });
+  const thumbnail = project.thumbnail?.bundleId === bundle.id ? project.thumbnail : undefined;
+  return { ...normalizedProject, thumbnail, createdAt, generations };
 }
 
 function isUntitled(title: string) {

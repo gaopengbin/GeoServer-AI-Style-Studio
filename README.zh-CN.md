@@ -37,15 +37,16 @@ GeoServer AI Style Studio 面向本地 GIS 运维人员、地图制图人员和 
 
 依赖说明：
 
-当前 `package.json` 使用本地 OpenStyle tarball：
+仓库内置应用实际使用的 OpenStyle 精确 tarball：
 
 ```text
-../openstyle-tarballs/openstyle-schema-0.5.0.tgz
-../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
-../openstyle-tarballs/openstyle-ai-0.5.0.tgz
+vendor/openstyle/openstyle-schema-0.6.0.tgz
+vendor/openstyle/openstyle-adapter-0.6.0.tgz
+vendor/openstyle/openstyle-cartography-0.6.0.tgz
+vendor/openstyle/openstyle-openlayers-0.6.0.tgz
 ```
 
-在 OpenStyle 发布到 npm 之前，干净 clone 需要在仓库旁边准备这些 tarball。
+这些文件从 OpenStyle 主仓构建，使干净 clone 和 CI 在包发布到 npm 前也能自包含安装。
 
 ## 快速开始
 
@@ -201,16 +202,20 @@ docs/images              README 和文档图片
 
 样式生成链路依赖 OpenStyle 包：
 
-- `@openstyle/schema`：样式模型 schema
+- `@openstyle/schema`：整图 `OpenStyle` 与图层级 `StyleModel` schema
+- `@openstyle/cartography`：数据画像、意图、评审和修正契约
+- `@openstyle/adapter`：原生/模拟/不支持能力的显式协商
 - `@openstyle/compiler`：StyleModel 到 SLD 编译器
+- `@openstyle/openlayers`：整图确定性渲染编译器
 - `@openstyle/ai`：prompt、模型约束和 AI 侧规则
 
-当前应用使用的 OpenStyle 能力：
+即刻创作链路当前使用：
 
-- 比例尺分层
-- SLD 预检
-- GeoServer VendorOption 沿线标注
-- 意图检查，避免 AI 跳过用户要求的标注
+- 带来源证据的 `LayerProfile` 数据检查
+- 独立保存并通过 `intentRef` 关联的 `CartographyIntent`
+- 唯一的 OpenStyle 0.6 整图根对象
+- OpenLayers 编译前的能力协商
+- 记录 schema、适配器、目标和协商能力的渲染血缘
 
 ## Cartography Adapter 架构
 
@@ -223,20 +228,23 @@ CartographyAdapter
         ↓
 Cartography Agent
         ↓
-OpenStyle IR
+OpenStyle 0.6 整图根对象
         ↓
 CompilerAdapter + RendererAdapter + PublisherAdapter
 ```
 
-当前 GeoServer 适配器已经实现真实图层读取、WFS 样本、图层级草稿预览、已发布样式读取和受保护的 SLD 发布。后续可以接入 Mapbox/MapLibre、QGIS 或 Cesium，而不需要把引擎专用 API 重新写进 Agent Runtime。
+当前 GeoServer 适配器已经实现真实图层读取、WFS 样本、图层级草稿预览、已发布样式读取和受保护的 SLD 发布。OpenStyle 现在也已有整图 OpenLayers 与 MapLibre 编译器。专业 GeoServer 工作台仍保留兼容的图层级 `StyleModel → SLD` 路径，后续会逐步迁移，不能描述成两条工作流已经完全统一。
 
 写策略在适配器边界强制执行。即使模型直接尝试调用发布工具，只读会话、未确认的生产会话和未授权覆盖也无法写入。
+
+已实现链路、历史项目迁移和专业工作台剩余边界见 [GeoStyle Agent × OpenStyle 0.6 集成边界](docs/architecture/openstyle-0.6-integration.md)。
 
 ## 路线图
 
 - 发布 OpenStyle npm 包并移除本地 tarball 依赖。
 - 把渲染、评价和修正拆成引擎无关的 Agent 工具。
-- 在 GeoServer 参考适配器契约稳定后增加 Mapbox/MapLibre 和 QGIS 适配器。
+- 把专业 GeoServer 工作台从单图层状态迁移到正式整图根对象。
+- 通过同一能力契约增加 QGIS 与 Cesium 适配器。
 - 完善干净 clone 的安装说明。
 - 增强 Agent reasoning 展示。
 - 在对话时间线中加入 SLD diff 卡片。

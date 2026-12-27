@@ -192,7 +192,7 @@ export function ProjectsPage(props: {
                   <div className="project-provenance">
                     <span><Database size={14} />{text.dataset}: {datasetName}</span>
                     {project.dataset?.featureCount ? <span>{text.features(project.dataset.featureCount)}</span> : null}
-                    <span><Layers3 size={14} />{text.styleModels(project.bundle.entries.length)}</span>
+                    <span><Layers3 size={14} />{text.styleModels(project.bundle.layers.length)}</span>
                   </div>
                   <div className="project-actions">
                     <button type="button" className="primary" onClick={() => props.onOpenProject(project)}>{text.continue}<ArrowUpRight size={15} /></button>

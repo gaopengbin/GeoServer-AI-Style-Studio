@@ -11,6 +11,7 @@
     "verify:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -CheckDevServer",
     "test:cartography-policy": "node scripts/check-cartography-policy.mjs",
     "test:instant-demo": "node scripts/check-instant-demo.mjs",
+    "test:openstyle-architecture": "node --experimental-strip-types scripts/verify-openstyle-architecture.mts",
     "test:platform": "node scripts/check-platform.mjs",
     "generate:work-thumbnails": "node scripts/generate-work-thumbnails.mjs",
     "test:localization": "node scripts/check-professional-localization.mjs",
@@ -24,10 +25,12 @@
     "@ai-sdk/anthropic": "^4.0.8",
     "@ai-sdk/openai-compatible": "^3.0.5",
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@openstyle/ai": "file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz",
-    "@openstyle/compiler": "file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz",
-    "@openstyle/openlayers": "file:..\\openstyle-tarballs\\openstyle-openlayers-0.5.0.tgz",
-    "@openstyle/schema": "file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz",
+    "@openstyle/adapter": "file:vendor/openstyle/openstyle-adapter-0.6.0.tgz",
+    "@openstyle/ai": "file:vendor/openstyle/openstyle-ai-0.5.0.tgz",
+    "@openstyle/cartography": "file:vendor/openstyle/openstyle-cartography-0.6.0.tgz",
+    "@openstyle/compiler": "file:vendor/openstyle/openstyle-compiler-0.5.0.tgz",
+    "@openstyle/openlayers": "file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz",
+    "@openstyle/schema": "file:vendor/openstyle/openstyle-schema-0.6.0.tgz",
     "@radix-ui/react-dialog": "^1.1.18",
     "@radix-ui/react-dropdown-menu": "^2.1.19",
     "@radix-ui/react-hover-card": "^1.1.18",
@@ -65,9 +68,10 @@
   },
   "pnpm": {
     "overrides": {
-      "@openstyle/schema": "file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz",
-      "@openstyle/compiler": "file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz",
-      "@openstyle/ai": "file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz"
+      "@openstyle/schema": "file:vendor/openstyle/openstyle-schema-0.6.0.tgz",
+      "@openstyle/adapter": "file:vendor/openstyle/openstyle-adapter-0.6.0.tgz",
+      "@openstyle/compiler": "file:vendor/openstyle/openstyle-compiler-0.5.0.tgz",
+      "@openstyle/ai": "file:vendor/openstyle/openstyle-ai-0.5.0.tgz"
     }
   },
   "devDependencies": {

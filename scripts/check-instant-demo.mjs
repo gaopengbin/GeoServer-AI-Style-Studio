@@ -16,6 +16,9 @@ assert.notEqual(instantCopy["zh-CN"].defaultPrompt, instantCopy["en-US"].default
 const compiled = openstyle.compileOpenStyleMapBundle(openstyle.rawOpenStyleBundle);
 assert.equal(compiled.evidence.validator, "@openstyle/schema");
 assert.equal(compiled.evidence.compiler, "@openstyle/openlayers");
+assert.equal(compiled.evidence.adapterId, "openlayers");
+assert.equal(compiled.evidence.target, "openlayers-style-function");
+assert.equal(compiled.evidence.emulatedCapabilities.length, 0);
 assert.equal(compiled.evidence.modelNames.length >= 6, true);
 assert.equal(openstyle.instantOpenStylePresets.length, 5, "Magic Mode must ship five real no-model OpenStyle presets");
 for (const preset of openstyle.instantOpenStylePresets) {
@@ -28,6 +31,9 @@ const road = new Feature(new LineString([[0, 0], [10, 10]]));
 road.setProperties({ layer: "transportation", class: "primary", name: "测试主路" });
 const rendered = compiled.styleFunction(road, 10);
 assert.ok(rendered, "OpenStyle compiler must produce an OpenLayers style for a real classified road");
+const unmatchedRoad = road.clone();
+unmatchedRoad.set("layer", "not-a-real-source-layer");
+assert.equal(compiled.styleFunction(unmatchedRoad, 10), undefined, "Whole-map OpenStyle routing must reject unmatched source layers");
 
 const fixedInput = {
   bundle: openstyle.rawOpenStyleBundle,
@@ -42,6 +48,8 @@ assert.deepEqual(first, second, "Fixed input should produce a reproducible artif
 assert.equal(first.styleRef, `openstyle://${openstyle.rawOpenStyleBundle.id}`);
 assert.equal(first.lineage.validator, "@openstyle/schema");
 assert.equal(first.lineage.compiler, "@openstyle/openlayers");
+assert.equal(first.lineage.openStyleSchemaVersion, "0.6.0");
+assert.equal(first.lineage.capabilityNegotiation.adapterId, "openlayers");
 assert.equal(first.reproducible, true);
 assert.match(first.contentHash, /^fnv1a-[0-9a-f]{8}$/);
 assert.notEqual(first.contentHash, resized.contentHash, "Viewport changes must change the artifact hash");
@@ -55,7 +63,7 @@ assert.equal(mapSource.includes("const sourceCache = new Map"), true, "Compariso
 assert.equal(mapSource.includes("BUILDING_SIMPLIFY_TOLERANCE_METERS = 4"), true, "Dense buildings must be generalized below pixel scale at the default view");
 assert.equal(mapSource.includes('featureProjection: "EPSG:3857"'), true, "Shared GeoJSON loading must project WGS84 data into the map view");
 assert.equal(mapSource.includes("imageRatio: 1"), true, "The image cache must not render an oversized offscreen canvas");
-assert.equal(openstyle.compileOpenStyleMapBundle.toString().includes("compiledBySourceLayer"), true, "Style dispatch must be indexed by source layer");
+assert.equal(openstyle.rawOpenStyleBundle.layers.every((layer) => layer.selector.sourceLayers?.length), true, "Every instant layer must use canonical source selectors");
 
 const demoGeojson = JSON.parse(await readFile(new URL("../public/demo-data/shanghai-center.geojson", import.meta.url), "utf8"));
 const projectedDemoFeatures = new GeoJSON().readFeatures(demoGeojson, { dataProjection: "EPSG:4326", featureProjection: "EPSG:3857" });
@@ -89,4 +97,4 @@ assert.match(routeFailure.detail, /claude-sonnet-5/);
 const fixedPixelFontSizes = [...instantCss.matchAll(/font-size:\s*([0-9.]+)px/g)].map((match) => Number(match[1]));
 assert.equal(Math.min(...fixedPixelFontSizes) >= 10.5, true, "Instant demo interface text must remain readable at native desktop scale");
 
-console.log("INSTANT_DEMO_OK agent=tool-loop stylemodel=openstyle renderer=openlayers artifact=traceable performance=vector-image-cache+shared-source+indexed-style");
+console.log("INSTANT_DEMO_OK agent=tool-loop openstyle=whole-map-0.6 renderer=openlayers capability=negotiated artifact=traceable performance=vector-image-cache+shared-source");

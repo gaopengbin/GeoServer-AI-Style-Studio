@@ -77,9 +77,17 @@ export interface CartographyRenderArtifact {
   reproducible: boolean;
   lineage?: {
     agentRunId?: string;
+    intentRef?: string;
+    openStyleSchemaVersion?: string;
     styleModelNames: string[];
     validator: string;
     compiler: string;
+    capabilityNegotiation?: {
+      adapterId: string;
+      target: string;
+      native: string[];
+      emulated: string[];
+    };
     sourceSnapshot: string;
   };
 }
