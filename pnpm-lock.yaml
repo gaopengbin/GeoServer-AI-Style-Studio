@@ -5,9 +5,10 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@openstyle/schema': file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
-  '@openstyle/compiler': file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
-  '@openstyle/ai': file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz
+  '@openstyle/schema': file:vendor/openstyle/openstyle-schema-0.6.0.tgz
+  '@openstyle/adapter': file:vendor/openstyle/openstyle-adapter-0.6.0.tgz
+  '@openstyle/compiler': file:vendor/openstyle/openstyle-compiler-0.5.0.tgz
+  '@openstyle/ai': file:vendor/openstyle/openstyle-ai-0.5.0.tgz
 
 importers:
 
@@ -22,15 +23,24 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.29.0
         version: 1.29.0(zod@4.4.3)
+      '@openstyle/adapter':
+        specifier: file:vendor/openstyle/openstyle-adapter-0.6.0.tgz
+        version: file:vendor/openstyle/openstyle-adapter-0.6.0.tgz
       '@openstyle/ai':
-        specifier: file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz
-        version: file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz
+        specifier: file:vendor/openstyle/openstyle-ai-0.5.0.tgz
+        version: file:vendor/openstyle/openstyle-ai-0.5.0.tgz
+      '@openstyle/cartography':
+        specifier: file:vendor/openstyle/openstyle-cartography-0.6.0.tgz
+        version: file:vendor/openstyle/openstyle-cartography-0.6.0.tgz
       '@openstyle/compiler':
-        specifier: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
-        version: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz
+        specifier: file:vendor/openstyle/openstyle-compiler-0.5.0.tgz
+        version: file:vendor/openstyle/openstyle-compiler-0.5.0.tgz
+      '@openstyle/openlayers':
+        specifier: file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz
+        version: file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz(ol@10.9.0)
       '@openstyle/schema':
-        specifier: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
-        version: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
+        specifier: file:vendor/openstyle/openstyle-schema-0.6.0.tgz
+        version: file:vendor/openstyle/openstyle-schema-0.6.0.tgz
       '@radix-ui/react-dialog':
         specifier: ^1.1.18
         version: 1.1.18(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -407,17 +417,31 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@openstyle/ai@file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz':
-    resolution: {integrity: sha512-yXjhCoR5af0sQJKHHpik3EwWSwrThyxCBASmt1Wl/r79h1ce7lRKaQAq4j8uSrpXcvk8qEomO9gOyvHaz773nw==, tarball: file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz}
+  '@openstyle/adapter@file:vendor/openstyle/openstyle-adapter-0.6.0.tgz':
+    resolution: {integrity: sha512-9ACL/kxqTixJst1OQHbUyQPJzj8zFNXtkmNGKFJcLQrIi2i+i0lFhpy9bsvexklAscEyFuqz3yJ/WTq9gdzGYA==, tarball: file:vendor/openstyle/openstyle-adapter-0.6.0.tgz}
+    version: 0.6.0
+
+  '@openstyle/ai@file:vendor/openstyle/openstyle-ai-0.5.0.tgz':
+    resolution: {integrity: sha512-wcUtv5fdtk5tiM68x5Gw093mT9anFPYgeeVFbhbjzOQjP6xPXqXrxKU5mUO2Hz/6/gr0OeYKRVn1dqDC75/MtQ==, tarball: file:vendor/openstyle/openstyle-ai-0.5.0.tgz}
     version: 0.5.0
 
-  '@openstyle/compiler@file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz':
-    resolution: {integrity: sha512-bd4SCKRTS06ALNwRyvjqFYVSSbej1taNBYamXnhmxcsId0/lMEPpRGrvq0Ckq/4Mcrv6703CHl0mgskv7uikAg==, tarball: file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz}
+  '@openstyle/cartography@file:vendor/openstyle/openstyle-cartography-0.6.0.tgz':
+    resolution: {integrity: sha512-ulphlKaHrw8SpHrgsOXzMPSNazm/U2gnyZS0VySK1RyNZZFLJgoH7hqiWYdDyBaG4zOlgyEICl3qLONoNgSj1A==, tarball: file:vendor/openstyle/openstyle-cartography-0.6.0.tgz}
+    version: 0.6.0
+
+  '@openstyle/compiler@file:vendor/openstyle/openstyle-compiler-0.5.0.tgz':
+    resolution: {integrity: sha512-Utjeb4sZhWXUBT+asLBOJelPcUKQJ3g6qhvDCCvt7o9z65XjyYKtxPAOhIKNQpDYRHYQQPFJoLmVP5XrPQdyUA==, tarball: file:vendor/openstyle/openstyle-compiler-0.5.0.tgz}
     version: 0.5.0
 
-  '@openstyle/schema@file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz':
-    resolution: {integrity: sha512-BsEXmw80gz5vX0kXyMAu7u2TseN9AsM0VbSpa61bet4xAFvkU2YfvvGLB35Lg6vDiIZ21lP1qBExUfYaw1ifsA==, tarball: file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz}
-    version: 0.5.0
+  '@openstyle/openlayers@file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz':
+    resolution: {integrity: sha512-Abwl/tpqclwtWORe7il4DWWMtrPcWJl3vvr1qb4z89aERCD0GrS+sIX3f2lNc6bb9v6lGbU0DJWeUgemkl/8Jg==, tarball: file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz}
+    version: 0.6.0
+    peerDependencies:
+      ol: '>=10 <11'
+
+  '@openstyle/schema@file:vendor/openstyle/openstyle-schema-0.6.0.tgz':
+    resolution: {integrity: sha512-dcQkRxHP9z93LK5EHucJ/ikcp7tLv+BZSuumFyCeVRfCwUrKgAUjY49Bfm3JC3Pig5NeGXwFPRsjQI47SCdE4A==, tarball: file:vendor/openstyle/openstyle-schema-0.6.0.tgz}
+    version: 0.6.0
 
   '@parcel/watcher-android-arm64@2.5.6':
     resolution: {integrity: sha512-YQxSS34tPF/6ZG7r/Ih9xy+kP/WwediEUsqmtf0cuCV5TPPKw/PQHRhueUo6JdeFJaqV3pyjm0GdYjZotbRt/A==}
@@ -2099,6 +2123,10 @@ packages:
     resolution: {integrity: sha512-kJezFj9YFAMLeORyi7aCLxLbD5/qWMQnoMVlVPyHIll7lgRJCc3JVln9Vgl9nwQi0YkMnhdGTMNn7CkRRAptMg==}
     engines: {node: '>=18.0.0'}
 
+  eventsource-parser@3.1.1:
+    resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
+    engines: {node: '>=18.0.0'}
+
   eventsource@3.0.7:
     resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
     engines: {node: '>=18.0.0'}
@@ -3272,7 +3300,7 @@ snapshots:
       '@ai-sdk/provider': 4.0.2
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
-      eventsource-parser: 3.1.0
+      eventsource-parser: 3.1.1
       zod: 4.4.3
 
   '@ai-sdk/provider@4.0.2':
@@ -3440,15 +3468,30 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@openstyle/ai@file:../openstyle-tarballs/openstyle-ai-0.5.0.tgz':
+  '@openstyle/adapter@file:vendor/openstyle/openstyle-adapter-0.6.0.tgz':
     dependencies:
-      '@openstyle/schema': file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
+      '@openstyle/schema': file:vendor/openstyle/openstyle-schema-0.6.0.tgz
+      zod: 3.25.76
 
-  '@openstyle/compiler@file:../openstyle-tarballs/openstyle-compiler-0.5.0.tgz':
+  '@openstyle/ai@file:vendor/openstyle/openstyle-ai-0.5.0.tgz':
     dependencies:
-      '@openstyle/schema': file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz
+      '@openstyle/schema': file:vendor/openstyle/openstyle-schema-0.6.0.tgz
 
-  '@openstyle/schema@file:../openstyle-tarballs/openstyle-schema-0.5.0.tgz':
+  '@openstyle/cartography@file:vendor/openstyle/openstyle-cartography-0.6.0.tgz':
+    dependencies:
+      zod: 3.25.76
+
+  '@openstyle/compiler@file:vendor/openstyle/openstyle-compiler-0.5.0.tgz':
+    dependencies:
+      '@openstyle/schema': file:vendor/openstyle/openstyle-schema-0.6.0.tgz
+
+  '@openstyle/openlayers@file:vendor/openstyle/openstyle-openlayers-0.6.0.tgz(ol@10.9.0)':
+    dependencies:
+      '@openstyle/adapter': file:vendor/openstyle/openstyle-adapter-0.6.0.tgz
+      '@openstyle/schema': file:vendor/openstyle/openstyle-schema-0.6.0.tgz
+      ol: 10.9.0
+
+  '@openstyle/schema@file:vendor/openstyle/openstyle-schema-0.6.0.tgz':
     dependencies:
       zod: 3.25.76
 
@@ -5113,6 +5156,8 @@ snapshots:
   etag@1.8.1: {}
 
   eventsource-parser@3.1.0: {}
+
+  eventsource-parser@3.1.1: {}
 
   eventsource@3.0.7:
     dependencies:

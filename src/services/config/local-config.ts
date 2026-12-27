@@ -3,6 +3,10 @@ import type { Connection } from "@/types";
 export type AiRouteMode = "openai-compatible" | "ccswitch";
 export type AiApiFormat = "openai-chat" | "anthropic-messages";
 
+export const DEEPSEEK_OFFICIAL_BASE_URL = "https://api.deepseek.com";
+export const DEEPSEEK_FLASH_MODEL = "deepseek-v4-flash";
+export const DEEPSEEK_PRO_MODEL = "deepseek-v4-pro";
+
 export interface AiRuntimeConfig {
   routeMode: AiRouteMode;
   apiFormat: AiApiFormat;
@@ -22,11 +26,11 @@ const EXPORT_SCHEMA = "geoserver-ai-style-studio.runtime-config";
 
 export const defaultRuntimeConfig: StoredRuntimeConfig = {
   ai: {
-    routeMode: "ccswitch",
-    apiFormat: "anthropic-messages",
-    apiUrl: "http://127.0.0.1:15721/v1",
+    routeMode: "openai-compatible",
+    apiFormat: "openai-chat",
+    apiUrl: DEEPSEEK_OFFICIAL_BASE_URL,
     apiKey: "",
-    model: "claude-sonnet-4-6",
+    model: DEEPSEEK_FLASH_MODEL,
     temperature: 0.2,
   },
   geoserver: {

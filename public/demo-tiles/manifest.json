@@ -1,0 +1,20 @@
+{
+  "id": "shanghai-center-openfreemap-20260816",
+  "label": "上海 · 外滩—陆家嘴真实地图",
+  "capturedAt": "2026-08-21",
+  "source": "https://tiles.openfreemap.org/planet",
+  "tileVersion": "20260816_080001_pt",
+  "attribution": "OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap",
+  "licenseUrl": "https://www.openstreetmap.org/copyright",
+  "zoom": 14,
+  "xs": [
+    13720,
+    13721,
+    13722
+  ],
+  "ys": [
+    6693,
+    6694,
+    6695
+  ]
+}

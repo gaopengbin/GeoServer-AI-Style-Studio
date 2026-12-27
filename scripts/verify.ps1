@@ -24,6 +24,30 @@ if ($LASTEXITCODE -ne 0) {
   exit $LASTEXITCODE
 }
 
+Step "Cartography adapter policy regression"
+& node "scripts\check-cartography-policy.mjs"
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
+Step "Instant demo render artifact regression"
+& node "scripts\check-instant-demo.mjs"
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
+Step "Creative platform and official works regression"
+& node "scripts\check-platform.mjs"
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
+Step "Professional workspace localization regression"
+& node "scripts\check-professional-localization.mjs"
+if ($LASTEXITCODE -ne 0) {
+  exit $LASTEXITCODE
+}
+
 Step "Tauri Rust backend"
 Push-Location "src-tauri"
 try {

@@ -15,6 +15,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 
 import type { AiRuntimeConfig } from "@/services/config/local-config";
+import { DEEPSEEK_OFFICIAL_BASE_URL } from "@/services/config/local-config";
 import { normalizeBaseUrl } from "@/services/ai/client";
 import { isTauri } from "@/services/tauri";
 
@@ -77,8 +78,19 @@ function makeFetch(): typeof fetch {
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const method = init?.method ?? "POST";
-    const reqHeaders = stringifyHeaders(init?.headers);
-    const reqBody = typeof init?.body === "string" ? init.body : null;
+    let requestInit = init;
+    let reqBody = typeof init?.body === "string" ? init.body : null;
+    if (reqBody && (/\/__deepseek(?:\/|$)/.test(url) || /^https:\/\/api\.deepseek\.com(?:\/|$)/.test(url))) {
+      try {
+        const body = JSON.parse(reqBody) as Record<string, unknown>;
+        body.thinking = { type: "disabled" };
+        reqBody = JSON.stringify(body);
+        requestInit = { ...init, body: reqBody };
+      } catch {
+        // Leave non-JSON request bodies unchanged.
+      }
+    }
+    const reqHeaders = stringifyHeaders(requestInit?.headers);
 
     lastAgentFetchDebug.url = url;
     lastAgentFetchDebug.method = method;
@@ -92,7 +104,7 @@ function makeFetch(): typeof fetch {
 
     try {
       const fetchImpl = isTauri ? (cachedTauri ??= await loadTauriFetch()) : window.fetch.bind(window);
-      const resp = await fetchImpl(input, init);
+      const resp = await fetchImpl(input, requestInit);
       lastAgentFetchDebug.status = resp.status;
       lastAgentFetchDebug.statusText = resp.statusText;
       const respHeaders: Record<string, string> = {};
@@ -137,8 +149,14 @@ export interface AgentModelHandle {
  * normalizeBaseUrl 已经把 /messages 和 /chat/completions 后缀剥掉了。
  */
 export function buildAgentModel(config: AiRuntimeConfig): AgentModelHandle {
-  const baseURL = normalizeBaseUrl(config);
-  if (!baseURL) throw new Error("请先配置 AI API base URL。");
+  const configuredBaseURL = normalizeBaseUrl(config);
+  if (!configuredBaseURL) throw new Error("请先配置 AI API base URL。");
+  const browserOrigin = !isTauri ? window.location.origin : "";
+  const baseURL = !isTauri && config.routeMode === "ccswitch" && /^https?:\/\/(127\.0\.0\.1|localhost):15721\/v1\/?$/i.test(configuredBaseURL)
+    ? `${browserOrigin}/__ccswitch/v1`
+    : !isTauri && configuredBaseURL === DEEPSEEK_OFFICIAL_BASE_URL
+      ? `${browserOrigin}/__deepseek`
+      : configuredBaseURL;
 
   const modelId = config.model.trim();
   if (!modelId) throw new Error("请先配置模型名。");

@@ -3,7 +3,7 @@
  *
  * 用 Vercel AI SDK v7 的 streamText + tools + stopWhen 一站式跑完对话：
  *  - LLM 每一轮自己决定要不要调工具、调哪个
- *  - 工具 execute 里做真业务：调 GeoServer / 生成 SLD / 修改前端状态
+ *  - 工具 execute 里做真业务：调 Cartography Adapter / 编译样式 / 修改前端状态
  *  - stopWhen: stepCountIs(10) 兜底防死循环
  *
  * 前端组件通过 AgentToolkit 注入回调（读当前状态 + 改状态），工具循环里
@@ -14,35 +14,21 @@
 import { hasToolCall, stepCountIs, streamText, tool, type ModelMessage, type ToolSet } from "ai";
 import { z } from "zod";
 
+import type {
+  CartographyDraftPreviewResult,
+  CartographyPipeline,
+  CartographyStyleArtifact,
+} from "@/cartography/contracts";
 import type { AiRuntimeConfig } from "@/services/config/local-config";
 import { buildAgentModel } from "@/services/ai/agent-model";
-import type { GeoServerCredential } from "@/services/geoserver";
-import { probe } from "@/services/geoserver";
-import {
-  createStyle,
-  describeFeatureType,
-  fetchFeatureSamples,
-  getStyleBody,
-  listAllLayers,
-  listStyles,
-  putStyleBody,
-  setLayerStyles,
-} from "@/services/geoserver-api";
 import { generateStyleModelWithRuntimeConfig } from "@/services/ai/client";
 import type { Layer, StyleModel } from "@/types";
-import { compileToSld, formatSld, validateStyleModel } from "@/utils/sld-compiler";
 import { validateSldPreflight } from "./helpers";
+import type { AppLocale } from "@/i18n/locale";
 
 // ========== 前端注入的 toolkit ==========
 
 export type PreviewMode = "server" | "draft" | "published";
-
-/**
- * Draft 预览专用的服务端样式名。generate_style 会把最新草稿 SLD upsert 到这个名字下，
- * PreviewPanel 直接用 STYLES=<workspace>:__draft_preview 走标准 WMS GET 路径。
- * 命名带双下划线前缀，避免和用户命名冲突。
- */
-export const DRAFT_PREVIEW_STYLE_NAME = "__draft_preview";
 
 /**
  * 工具循环运行时能拿到的"当前世界"——所有字段都必须是"读时候取最新"，
@@ -50,7 +36,7 @@ export const DRAFT_PREVIEW_STYLE_NAME = "__draft_preview";
  */
 export interface AgentState {
   config: AiRuntimeConfig;
-  credential: GeoServerCredential;
+  cartography: CartographyPipeline;
   layers: Layer[];
   selectedLayer?: Layer;
   styleName: string;
@@ -59,6 +45,7 @@ export interface AgentState {
   latestDraft: {
     layer: Layer;
     model: StyleModel | null;
+    artifact: CartographyStyleArtifact;
     sld: string;
     styleName: string;
   } | null;
@@ -75,18 +62,21 @@ export interface AgentEffects {
   setGeneratedDraft: (draft: {
     layer: Layer;
     model: StyleModel | null;
+    artifact: CartographyStyleArtifact;
     sld: string;
     styleName: string;
   }) => void;
   setServerSld: (sld: string, summary: string) => void;
+  setDraftPreview: (result: CartographyDraftPreviewResult) => void;
   setPreviewMode: (mode: PreviewMode) => void;
   recordPublish: (result: {
     layer: Layer;
     styleName: string;
     sld: string;
     success: boolean;
+    overwritten?: boolean;
     error?: string;
-  }) => void;
+  }) => Promise<void>;
   /**
    * 用户确认拦截。工具（比如 publish_style）在真正干活之前 await 这个 Promise；
    * UI 侧渲染确认卡片、用户点了按钮之后 resolve 成 true/false。
@@ -121,42 +111,63 @@ export interface AgentStreamCallbacks {
 
 // ========== System prompt ==========
 
-const SYSTEM_PROMPT = `你是 GeoServer AI Style Studio 的地图样式助手。用户会用自然语言描述他们想要的样式，你要通过调用工具来：
+const ZH_SYSTEM_PROMPT = `你是一个 Cartography Agent。用户会用自然语言描述他们想要的地图样式，你要通过当前制图适配器调用工具来：
 
-1. 连接 GeoServer、读取图层元数据/字段/样本
+1. 连接当前数据源、读取图层元数据/字段/样本
 2. 让用户或你自己选定目标图层（如果只有一个明确图层就直接用）
-3. 用 generate_style 生成 SLD 草稿
+3. 用 generate_style 生成结构化样式产物
 4. 让用户确认后再 publish_style 发布
 
 行为守则：
 - 说中文，简短、有节奏、不要长段落。
 - **决定调工具就直接调，不要先说"我来..."或"稍等"再才调**——一步到位。
 - 每次工具跑完，用 1-2 句总结结果，再决定下一步。
-- 发布类工具（publish_style、overwrite_style）总是要先跟用户确认，除非用户明确说"直接发"、"覆盖"、"publish 吧"。
+- 发布工具 publish_style 总是通过确认卡片和适配器写策略；只读或未确认的生产会话不得绕过。
 - 如果字段/图层缺失、连接没配好，就告诉用户具体差什么，不要瞎猜。
 - SLD 生成失败或校验有 block 级错误时，不要发布；先解释问题。
 
 工具循环上限 10 步；如果 8 步内还没做到用户想要的，就总结进展并让用户下一步指令。`;
 
+const EN_SYSTEM_PROMPT = `You are a Cartography Agent. The user describes a desired map in natural language. Use the active cartography adapters and tools to:
+
+1. Connect to the current data source and inspect layers, fields, and samples.
+2. Select the target layer, choosing the only obvious layer directly when appropriate.
+3. Use generate_style to create a structured OpenStyle style artifact and compile it to SLD.
+4. Observe the rendered result, repair blocking issues, and ask for confirmation before publish_style.
+
+Rules:
+- Reply in concise English.
+- If a tool is needed, call it immediately instead of narrating that you will do so.
+- After tools finish, summarize the result in one or two sentences and decide the next step.
+- publish_style must always respect the confirmation card and adapter write policy. Never bypass read-only or unconfirmed production sessions.
+- If a layer, field, or connection is missing, name the exact missing item. Never invent data.
+- Never publish when generation fails or validation contains a blocking issue; explain and repair it first.
+
+The tool loop is limited to 10 steps. If the goal is not complete by step 8, summarize progress and ask for the next instruction.`;
+
+const rt = (locale: AppLocale, zh: string, en: string) => locale === "zh-CN" ? zh : en;
+
 // ========== 构建工具集 ==========
 
-export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
+export function buildAgentTools(toolkit: AgentToolkit, locale: AppLocale = "zh-CN"): ToolSet {
   const s = () => toolkit.getState();
 
   return {
-    connect_geoserver: tool({
-      description: "探测 GeoServer 是否可达，同时加载所有可用图层列表到左侧。",
+    connect_source: tool({
+      description: rt(locale, "探测当前 Cartography Adapter 的数据源，同时加载可用图层列表。", "Probe the current Cartography Adapter data source and load its layers."),
       inputSchema: z.object({}),
       execute: async () => {
         const state = s();
-        const probeResult = await probe(state.credential);
+        const { adapter, session } = state.cartography.source;
+        const probeResult = await adapter.probe(session);
         if (!probeResult.ok) {
-          throw new Error(`GeoServer 探测失败：HTTP ${probeResult.status}`);
+          throw new Error(`${adapter.displayName} 探测失败：HTTP ${probeResult.status}`);
         }
-        const { workspaces, layers } = await listAllLayers(state.credential);
+        const { workspaces, layers } = await adapter.listLayers(session);
         toolkit.effects.refreshLayers(layers);
         return {
-          workspaces: workspaces.map((w) => w.name),
+          adapter: adapter.id,
+          workspaces,
           layerCount: layers.length,
           firstLayers: layers.slice(0, 5).map((l) => `${l.workspace}:${l.name}`),
         };
@@ -164,7 +175,7 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     list_layers: tool({
-      description: "列出当前已加载的图层（不重连 GeoServer）。带工作空间前缀。",
+      description: rt(locale, "列出当前适配器已加载的图层。带数据空间前缀。", "List loaded layers with workspace-qualified names."),
       inputSchema: z.object({
         workspace: z.string().optional().describe("只列这个工作空间下的图层"),
       }),
@@ -184,7 +195,7 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     select_layer: tool({
-      description: "把某个图层设为当前操作对象，后续 generate_style/publish 都以它为目标。",
+      description: rt(locale, "把某个图层设为当前操作对象，后续 generate_style/publish 都以它为目标。", "Select the target layer for generate_style and publish_style."),
       inputSchema: z.object({
         layerFq: z.string().describe("形如 workspace:name 的完全限定名，或纯 name"),
       }),
@@ -208,16 +219,15 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     get_layer_fields: tool({
-      description: "查看当前选中图层的字段列表（属性名 + 类型）。用于 AI 决定分类字段。",
+      description: rt(locale, "查看当前选中图层的字段列表（属性名 + 类型）。用于 AI 决定分类字段。", "Inspect the selected layer's field names and types for classification decisions."),
       inputSchema: z.object({}),
       execute: async () => {
         const state = s();
         if (!state.selectedLayer) throw new Error("尚未选定图层，请先 select_layer。");
         try {
-          const schema = await describeFeatureType(
-            state.credential,
-            state.selectedLayer.workspace,
-            state.selectedLayer.name,
+          const schema = await state.cartography.source.adapter.describeLayer(
+            state.cartography.source.session,
+            state.selectedLayer,
           );
           return {
             layer: `${state.selectedLayer.workspace}:${state.selectedLayer.name}`,
@@ -234,17 +244,16 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     get_feature_samples: tool({
-      description: "抓取 WFS 样本要素属性，用于观察真实取值分布，辅助生成分类样式。",
+      description: rt(locale, "抓取 WFS 样本要素属性，用于观察真实取值分布，辅助生成分类样式。", "Fetch real feature samples to inspect value distributions before styling."),
       inputSchema: z.object({
         limit: z.number().int().min(1).max(50).default(8),
       }),
       execute: async ({ limit }) => {
         const state = s();
         if (!state.selectedLayer) throw new Error("尚未选定图层，请先 select_layer。");
-        const samples = await fetchFeatureSamples(
-          state.credential,
-          state.selectedLayer.workspace,
-          state.selectedLayer.name,
+        const samples = await state.cartography.source.adapter.fetchFeatureSamples(
+          state.cartography.source.session,
+          state.selectedLayer,
           limit,
         );
         return {
@@ -255,7 +264,7 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     set_style_name: tool({
-      description: "设置将要生成/发布的 SLD 样式名（ASCII，无空格）。",
+      description: rt(locale, "设置将要生成/发布的 SLD 样式名（ASCII，无空格）。", "Set the ASCII, whitespace-free name for the generated or published style."),
       inputSchema: z.object({
         name: z.string().min(1).describe("样式名，例如 highway_thickness_v3"),
       }),
@@ -271,8 +280,9 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     generate_style: tool({
-      description:
+      description: rt(locale,
         "根据用户自然语言意图生成新的 SLD 草稿。会调用 AI 生成 StyleModel，然后编译为 SLD。生成后仅进入草稿状态，不会发布。",
+        "Generate a new draft from the user's intent: inspect real data, create a StyleModel, validate it, compile it to SLD, and prepare a render preview without publishing."),
       inputSchema: z.object({
         prompt: z.string().min(1).describe("用户对样式的完整意图描述"),
       }),
@@ -283,7 +293,11 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
 
         let samples: Record<string, unknown>[] = [];
         try {
-          samples = await fetchFeatureSamples(state.credential, layer.workspace, layer.name, 8);
+          samples = await state.cartography.source.adapter.fetchFeatureSamples(
+            state.cartography.source.session,
+            layer,
+            8,
+          );
         } catch {
           samples = [];
         }
@@ -296,7 +310,7 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
           samples,
         });
 
-        const validation = validateStyleModel(model);
+        const validation = state.cartography.compiler.validateModel(model);
         if (!validation.ok) {
           return { ok: false, errors: validation.errors, warnings: validation.warnings };
         }
@@ -314,8 +328,8 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
           };
         }
 
-        const rawSld = compileToSld(model);
-        const sld = formatSld(rawSld);
+        const artifact = state.cartography.compiler.compile(model);
+        const sld = artifact.body;
         const styleName = state.styleName || `${layer.name}_ai_style`;
 
         // 结构预检：openstyle 的 validateSldPreflight 会检出 AI 常犯的"重复 filter 无 scale"
@@ -337,47 +351,49 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
           };
         }
 
-        toolkit.effects.setGeneratedDraft({ layer, model, sld, styleName });
+        toolkit.effects.setGeneratedDraft({ layer, model, artifact, sld, styleName });
 
-        // Draft 预览的服务端物化：把 SLD 上传到一个约定名的临时样式，供 WMS STYLES=xxx 引用。
-        // 这样 draft 预览就走标准 GET WMS 路径，避开 POST GetMap + form body 的 SLD_BODY 不生效问题。
-        // 幂等：不存在则 create，存在则 put。
-        try {
-          const existing = await listStyles(state.credential, layer.workspace);
-          const alreadyDraft = existing.some((item) => item.name === DRAFT_PREVIEW_STYLE_NAME);
-          if (alreadyDraft) {
-            await putStyleBody(state.credential, layer.workspace, DRAFT_PREVIEW_STYLE_NAME, sld);
-          } else {
-            await createStyle(state.credential, layer.workspace, DRAFT_PREVIEW_STYLE_NAME, sld);
-          }
-        } catch (error) {
-          // 上传失败不阻断整体流程；后续 preview 会 fallback 到 server 模式
-          console.error("[agent-runtime] draft preview upload failed", error);
-        }
-
-        toolkit.effects.setPreviewMode("draft");
+        const preview = await state.cartography.renderer.adapter.prepareDraftPreview(
+          state.cartography.renderer.session,
+          layer,
+          artifact,
+        );
+        toolkit.effects.setDraftPreview(preview);
+        toolkit.effects.setPreviewMode(preview.status === "ready" ? "draft" : "server");
 
         return {
           ok: true,
           styleName,
-          sldPreview: sld.slice(0, 400) + (sld.length > 400 ? "..." : ""),
+          artifactFormat: artifact.format,
+          artifactPreview: sld.slice(0, 400) + (sld.length > 400 ? "..." : ""),
           hasClassification: Boolean(model.classification),
           hasLabel: Boolean(model.label),
           warnings: validation.warnings,
           jsonModeFallback,
+          preview,
         };
       },
     }),
 
     check_publish_readiness: tool({
-      description: "检查当前草稿是否具备发布条件（连接、图层、SLD、样式名）。发布前应先跑这一步。",
+      description: rt(locale, "检查当前草稿是否具备发布条件（连接、图层、SLD、样式名）。发布前应先跑这一步。", "Check connection, layer, SLD, style name, and write policy before publishing."),
       inputSchema: z.object({}),
       execute: async () => {
         const state = s();
         const missing: string[] = [];
-        if (!state.credential.base_url) missing.push("GeoServer 连接");
+        try {
+          const connection = await state.cartography.source.adapter.probe(state.cartography.source.session);
+          if (!connection.ok) missing.push(`${state.cartography.source.adapter.displayName} 连接`);
+        } catch {
+          missing.push(`${state.cartography.source.adapter.displayName} 连接`);
+        }
+        if (state.cartography.publisher.session.writePolicy.accessMode === "ro") missing.push("适配器写权限");
+        if (
+          state.cartography.publisher.session.writePolicy.environment === "prod" &&
+          !state.cartography.publisher.session.writePolicy.productionConfirmed
+        ) missing.push("生产环境确认");
         if (!state.selectedLayer) missing.push("目标图层");
-        if (!state.latestDraft?.sld) missing.push("SLD 草稿（先跑 generate_style）");
+        if (!state.latestDraft?.artifact.body) missing.push("样式草稿（先跑 generate_style）");
         if (!state.styleName) missing.push("样式名");
         return {
           ready: missing.length === 0,
@@ -391,45 +407,51 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
     }),
 
     publish_style: tool({
-      description:
-        "把当前 SLD 草稿发布到 GeoServer 并绑定为图层默认样式。这是不可逆的写操作。工具内部会先弹卡片让用户点确认；用户拒绝时立刻返回 denied，不会真的写。你不需要在对话里再问一遍。",
+      description: rt(locale,
+        "通过当前 Cartography Adapter 发布样式产物。这是写操作；工具内部会弹确认卡片，并由适配器强制执行只读、生产和覆盖策略。",
+        "Publish through the current Cartography Adapter. This write operation requires UI confirmation and enforces read-only, production, and overwrite policy."),
       inputSchema: z.object({
-        overwriteExisting: z.boolean().default(false).describe("如果样式名已存在，是否直接覆盖"),
+        overwriteExisting: z.boolean().default(false).describe("如果样式名已存在，是否请求覆盖"),
+        overwriteReason: z.string().optional().describe("覆盖已有样式的原因"),
       }),
-      execute: async ({ overwriteExisting }) => {
+      execute: async ({ overwriteExisting, overwriteReason }) => {
         const state = s();
         if (!state.selectedLayer) throw new Error("尚未选定图层。");
         const draft = state.latestDraft;
-        if (!draft?.sld) throw new Error("没有可发布的 SLD 草稿，请先 generate_style。");
+        if (!draft?.artifact.body) throw new Error("没有可发布的样式草稿，请先 generate_style。");
         const layer = state.selectedLayer;
         const styleName = draft.styleName || state.styleName;
 
         // 先检查有没有同名，好把细节告诉用户
         let already = false;
         try {
-          const existing = await listStyles(state.credential, layer.workspace);
-          already = existing.some((item) => item.name === styleName);
+          already = await state.cartography.publisher.adapter.styleExists(
+            state.cartography.publisher.session,
+            layer,
+            styleName,
+          );
         } catch {
           // 拉不到就当没有；后续 create/put 时会报错
         }
 
         // === 用户确认拦截 ===
         const approved = await toolkit.effects.requestApproval({
-          title: `发布 ${styleName}`,
+          title: rt(locale, `发布 ${styleName}`, `Publish ${styleName}`),
           description: already
-            ? `样式 ${styleName} 已存在，将覆盖服务端并重新绑定到 ${layer.workspace}:${layer.name}。`
-            : `将在 ${layer.workspace} 下新建样式 ${styleName}，并绑定为 ${layer.workspace}:${layer.name} 的默认样式。`,
+            ? rt(locale, `样式 ${styleName} 已存在，将覆盖服务端并重新绑定到 ${layer.workspace}:${layer.name}。`, `Style ${styleName} exists and will be overwritten and rebound to ${layer.workspace}:${layer.name}.`)
+            : rt(locale, `将在 ${layer.workspace} 下新建样式 ${styleName}，并绑定为 ${layer.workspace}:${layer.name} 的默认样式。`, `Create ${styleName} in ${layer.workspace} and bind it as the default style for ${layer.workspace}:${layer.name}.`),
           details: [
-            `工作空间：${layer.workspace}`,
-            `图层：${layer.name}`,
-            `样式名：${styleName}`,
-            `SLD 大小：${draft.sld.length} 字符`,
-            already ? "同名样式已存在，将覆盖" : "同名样式不存在，将新建",
-            overwriteExisting ? "已允许覆盖" : "未强制覆盖",
+            rt(locale, `工作空间：${layer.workspace}`, `Workspace: ${layer.workspace}`),
+            rt(locale, `图层：${layer.name}`, `Layer: ${layer.name}`),
+            rt(locale, `样式名：${styleName}`, `Style: ${styleName}`),
+            rt(locale, `产物格式：${draft.artifact.format}`, `Artifact format: ${draft.artifact.format}`),
+            rt(locale, `产物大小：${draft.artifact.body.length} 字符`, `Artifact size: ${draft.artifact.body.length} characters`),
+            already ? rt(locale, "同名样式已存在，将覆盖", "An existing style will be overwritten") : rt(locale, "同名样式不存在，将新建", "A new style will be created"),
+            overwriteExisting ? rt(locale, "已允许覆盖", "Overwrite allowed") : rt(locale, "未强制覆盖", "Overwrite not forced"),
           ],
         });
         if (!approved) {
-          return { ok: false, reason: "user-denied", message: "用户取消了发布。" };
+          return { ok: false, reason: "user-denied", message: rt(locale, "用户取消了发布。", "The user cancelled publishing.") };
         }
 
         if (already && !overwriteExisting) {
@@ -438,27 +460,34 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
         }
 
         try {
-          if (!already) {
-            await createStyle(state.credential, layer.workspace, styleName, draft.sld);
-          } else {
-            await putStyleBody(state.credential, layer.workspace, styleName, draft.sld);
-          }
-          await setLayerStyles(state.credential, layer.workspace, layer.name, {
-            name: styleName,
-            workspace: layer.workspace,
-          });
+          const result = await state.cartography.publisher.adapter.publishStyle(
+            state.cartography.publisher.session,
+            {
+            layer,
+            styleName,
+            artifact: draft.artifact,
+            overwriteExisting,
+            overwriteReason,
+            },
+          );
 
-          toolkit.effects.recordPublish({ layer, styleName, sld: draft.sld, success: true });
+          await toolkit.effects.recordPublish({
+            layer,
+            styleName,
+            sld: draft.sld,
+            success: true,
+            overwritten: result.overwritten,
+          });
           toolkit.effects.setPreviewMode("published");
           return {
             ok: true,
-            published: `${layer.workspace}:${styleName}`,
-            boundTo: `${layer.workspace}:${layer.name}`,
-            overwritten: already,
+            published: result.publishedStyle,
+            boundTo: result.boundLayer,
+            overwritten: result.overwritten,
           };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          toolkit.effects.recordPublish({
+          await toolkit.effects.recordPublish({
             layer,
             styleName,
             sld: draft.sld,
@@ -470,8 +499,8 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
       },
     }),
 
-    sync_server_diff: tool({
-      description: "拉取服务端当前生效的样式 SLD，与本地草稿对比。用于让用户判断服务端与本地差异。",
+    sync_published_style: tool({
+      description: rt(locale, "通过当前适配器拉取已经发布的样式产物，与本地草稿对比。", "Fetch a published style artifact through the adapter and compare it with the local draft."),
       inputSchema: z.object({}),
       execute: async () => {
         const state = s();
@@ -482,18 +511,22 @@ export function buildAgentTools(toolkit: AgentToolkit): ToolSet {
 
         let sld = "";
         try {
-          sld = await getStyleBody(state.credential, layer.workspace, styleName);
-        } catch {
-          sld = await getStyleBody(state.credential, undefined, styleName);
+          sld = (await state.cartography.publisher.adapter.readStyle(
+            state.cartography.publisher.session,
+            layer,
+            styleName,
+          )).body;
+        } catch (error) {
+          throw error;
         }
-        const summary = `服务端样式 ${styleName}: ${sld.length} 字符${state.latestDraft?.sld ? "，本地已有草稿可对比" : ""}`;
+        const summary = `已发布样式 ${styleName}: ${sld.length} 字符${state.latestDraft?.sld ? "，本地已有草稿可对比" : ""}`;
         toolkit.effects.setServerSld(sld, summary);
         return { styleName, size: sld.length, preview: sld.slice(0, 300) };
       },
     }),
 
     set_preview_mode: tool({
-      description: "切换左侧地图预览的样式来源：server（服务端当前）/ draft（本地草稿）/ published（刚发布的）",
+      description: rt(locale, "切换左侧地图预览的样式来源：server（服务端当前）/ draft（本地草稿）/ published（刚发布的）", "Switch the map preview among server, draft, and published style sources."),
       inputSchema: z.object({
         mode: z.enum(["server", "draft", "published"]),
       }),
@@ -513,6 +546,7 @@ export interface RunAgentTurnParams {
   userInput: string;
   callbacks: AgentStreamCallbacks;
   abortSignal?: AbortSignal;
+  locale?: AppLocale;
 }
 
 /**
@@ -521,17 +555,17 @@ export interface RunAgentTurnParams {
  * 调用方把它并回自己维护的历史就行。
  */
 export async function runAgentTurn(params: RunAgentTurnParams): Promise<ModelMessage[]> {
-  const { toolkit, history, userInput, callbacks, abortSignal } = params;
+  const { toolkit, history, userInput, callbacks, abortSignal, locale = "zh-CN" } = params;
 
   const state = toolkit.getState();
   const { model } = buildAgentModel(state.config);
 
-  const tools = buildAgentTools(toolkit);
+  const tools = buildAgentTools(toolkit, locale);
 
-  const contextSummary = describeContext(state);
+  const contextSummary = describeContext(state, locale);
   const messages: ModelMessage[] = [
     ...history,
-    { role: "user", content: `${userInput}\n\n---\n[当前状态]\n${contextSummary}` },
+    { role: "user", content: `${userInput}\n\n---\n[${rt(locale, "当前状态", "Current state")}]\n${contextSummary}` },
   ];
 
   // 累积流内错误，最后如果没有任何输出就抛出，方便 UI 侧看到真实原因
@@ -539,7 +573,8 @@ export async function runAgentTurn(params: RunAgentTurnParams): Promise<ModelMes
 
   const result = streamText({
     model,
-    system: SYSTEM_PROMPT,
+    maxRetries: 0,
+    system: locale === "zh-CN" ? ZH_SYSTEM_PROMPT : EN_SYSTEM_PROMPT,
     messages,
     tools,
     toolChoice: "auto",
@@ -601,7 +636,7 @@ export async function runAgentTurn(params: RunAgentTurnParams): Promise<ModelMes
   if (!sawTextOrTool && streamErrors.length > 0) {
     const first = streamErrors[0];
     const message = first instanceof Error ? `${first.name}: ${first.message}` : String(first);
-    throw new Error(`AI 流启动失败：${message}`);
+    throw new Error(rt(locale, `AI 流启动失败：${message}`, `AI stream failed to start: ${message}`));
   }
 
   return (await result.response).messages;
@@ -609,17 +644,24 @@ export async function runAgentTurn(params: RunAgentTurnParams): Promise<ModelMes
 
 // ========== helpers ==========
 
-function describeContext(state: AgentState): string {
+function describeContext(state: AgentState, locale: AppLocale): string {
   const layer = state.selectedLayer;
   const draft = state.latestDraft;
   return [
-    `GeoServer: ${state.credential.base_url}`,
-    `已加载图层: ${state.layers.length}`,
+    `Source adapter: ${state.cartography.source.adapter.displayName} (${state.cartography.source.adapter.id})`,
+    `Renderer adapter: ${state.cartography.renderer.adapter.displayName} (${state.cartography.renderer.adapter.id})`,
+    `Publisher adapter: ${state.cartography.publisher.adapter.displayName} (${state.cartography.publisher.adapter.id})`,
+    `Compiler adapter: ${state.cartography.compiler.displayName} (${state.cartography.compiler.id})`,
+    `Access: ${state.cartography.publisher.session.writePolicy.accessMode}`,
+    `Environment: ${state.cartography.publisher.session.writePolicy.environment}`,
+    rt(locale, `已加载图层: ${state.layers.length}`, `Loaded layers: ${state.layers.length}`),
     layer
-      ? `当前图层: ${layer.workspace}:${layer.name} (${layer.geom}, ${layer.fields.length} fields)`
-      : "当前图层: 尚未选定",
-    `样式名: ${state.styleName || "未设"}`,
-    draft?.sld ? `草稿 SLD: 已生成 (${draft.sld.length} chars)` : "草稿 SLD: 无",
-    state.serverSld ? `服务端 SLD: 已同步 (${state.serverSld.length} chars)` : "服务端 SLD: 未同步",
+      ? rt(locale, `当前图层: ${layer.workspace}:${layer.name} (${layer.geom}, ${layer.fields.length} fields)`, `Current layer: ${layer.workspace}:${layer.name} (${layer.geom}, ${layer.fields.length} fields)`)
+      : rt(locale, "当前图层: 尚未选定", "Current layer: not selected"),
+    rt(locale, `样式名: ${state.styleName || "未设"}`, `Style name: ${state.styleName || "not set"}`),
+    draft?.artifact.body
+      ? rt(locale, `草稿产物: ${draft.artifact.format} (${draft.artifact.body.length} chars)`, `Draft artifact: ${draft.artifact.format} (${draft.artifact.body.length} chars)`)
+      : rt(locale, "草稿产物: 无", "Draft artifact: none"),
+    state.serverSld ? rt(locale, `服务端 SLD: 已同步 (${state.serverSld.length} chars)`, `Server SLD: synced (${state.serverSld.length} chars)`) : rt(locale, "服务端 SLD: 未同步", "Server SLD: not synced"),
   ].join("\n");
 }
